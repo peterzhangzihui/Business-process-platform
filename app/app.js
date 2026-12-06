@@ -181,8 +181,21 @@ async function renderAlerts() {
   const body = $('alertBody');
   try {
     const data = await api('/api/alerts');
+    if (data.enabled === false) {
+      lastAlerts = [];
+      $('alertSummary').textContent = '';
+      body.innerHTML = '<div class="alert-empty">超时告警已由管理员关闭，如需开启请到「管理设置 → 告警设置」。</div>';
+      return;
+    }
     lastAlerts = data.alerts || [];
-    $('alertSummary').textContent = data.scanned_at ? '检测时间 ' + data.scanned_at : '';
+    const cnt = { danger: 0, warn: 0, info: 0 };
+    lastAlerts.forEach(a => { cnt[a.level] = (cnt[a.level] || 0) + 1; });
+    const cntTxt = [
+      cnt.danger ? '<span class="wait-tag danger">危险 ' + cnt.danger + '</span>' : '',
+      cnt.warn ? '<span class="wait-tag warn">超时 ' + cnt.warn + '</span>' : '',
+      cnt.info ? '<span class="wait-tag ok">待关注 ' + cnt.info + '</span>' : '',
+    ].filter(Boolean).join(' ');
+    $('alertSummary').innerHTML = (cntTxt ? cntTxt + '　' : '') + '<span style="color:var(--text-2,#5A6B8C);">检测时间 ' + data.scanned_at + '</span>';
     if (!lastAlerts.length) {
       body.innerHTML = '<div class="alert-empty">暂无超时与待关注项，全部环节正常推进。</div>';
       return;
@@ -200,10 +213,34 @@ async function renderAlerts() {
 }
 function exportAlerts() {
   const header = ['project_id', 'project_name', 'current_stage', 'stage_name', 'type', 'level', 'message', 'waited_hours', 'expected_hours', 'scanned_at'];
-  const rows = lastAlerts.map(a => ({ ...a, scanned_at: $('alertSummary').textContent.replace('检测时间 ', '') }));
+  const rows = lastAlerts.map(a => ({ ...a, scanned_at: ($('alertSummary').textContent.match(/检测时间 (.+)$/) || ['', ''])[1] }));
   downloadCSV('超时告警清单_' + stamp() + '.csv', header, rows);
 }
 $('btnExportAlerts').addEventListener('click', exportAlerts);
+
+/* ---------- 管理设置：告警全局开关 ---------- */
+function renderAlertConfig() {
+  api('/api/config').then(rows => {
+    const enabled = (rows.find(r => r.key === 'alert_enabled') || {}).value !== 'off';
+    const updated = (rows.find(r => r.key === 'alert_enabled') || {}).updated_at || '';
+    $('alertConfigBody').innerHTML =
+      '<div class="alert-config-row">' +
+      '<div class="alert-config-info"><b>超时告警检测</b><span class="alert-config-state ' + (enabled ? 'on' : 'off') + '">' + (enabled ? '已开启' : '已关闭') + '</span>' +
+      (updated ? '<span class="muted">　最近变更 ' + esc(updated) + '</span>' : '') + '</div>' +
+      '<button class="btn sm ' + (enabled ? 'btn-del' : 'primary') + '" id="btnAlertToggle">' + (enabled ? '关闭告警' : '开启告警') + '</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:10px;">开启后：服务端每 10 分钟检测一次超时（环节等待超预期 / 多次退回 / 已升级待评审），概览页对所有角色展示告警卡片，可导出告警清单；关闭后：所有角色不再看到告警，后台检测静默跳过。</div>';
+    $('btnAlertToggle').addEventListener('click', async () => {
+      try {
+        await api('/api/config/update', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: 'alert_enabled', value: enabled ? 'off' : 'on' })
+        });
+        renderAlertConfig();
+      } catch (e) { showError(e.message); }
+    });
+  }).catch(e => { $('alertConfigBody').innerHTML = '<div class="alert-empty">配置加载失败：' + esc(e.message) + '</div>'; });
+}
 
 /* ================= 工作台 ================= */
 function renderWorkbench() {
@@ -472,6 +509,7 @@ function renderAdmin() {
     }).join('') +
     '</tbody></table></div>';
   renderUserTable();
+  renderAlertConfig();
 
   $('adminTable').querySelectorAll('.st-save').forEach(btn => btn.addEventListener('click', async () => {
     const tr = btn.closest('tr');

@@ -16,6 +16,7 @@ const T_PROJECTS = 'projects.csv';
 const T_LOGS = 'stage_logs.csv';
 const T_STAGES = 'role_stage_map.csv';
 const T_USERS = 'users.csv';
+const T_CONFIG = 'app_config.csv';
 
 /* ================= CSV 工具（RFC4180 简化版） ================= */
 function parseCSV(text) {
@@ -109,6 +110,14 @@ function initData() {
       header: ['user_id', 'user_name', 'role', 'created_at'],
       rows: [
         { user_id: 'U001', user_name: '张工', role: '销售', created_at: nowStr() }
+      ]
+    });
+  }
+  if (!fs.existsSync(path.join(DATA_DIR, T_CONFIG))) {
+    writeTable(T_CONFIG, {
+      header: ['key', 'value', 'updated_at'],
+      rows: [
+        { key: 'alert_enabled', value: 'on', updated_at: nowStr() }
       ]
     });
   }
@@ -345,6 +354,25 @@ function review(body) {
   return { project: p };
 }
 
+/* ---------- 全局配置（管理设置，键值对落盘） ---------- */
+const CONFIG_KEYS = { alert_enabled: ['on', 'off'] }; // 允许管理员改的配置键及合法值
+function getConfig(key, def) {
+  try {
+    const row = readTable(T_CONFIG).rows.find(r => r.key === key);
+    return row && row.value !== '' ? row.value : def;
+  } catch (e) { return def; }
+}
+function setConfig(key, value) {
+  if (!CONFIG_KEYS[key]) throw new Error('不支持的配置键：' + key);
+  if (!CONFIG_KEYS[key].includes(value)) throw new Error('非法配置值：' + value + '（可选：' + CONFIG_KEYS[key].join('/') + '）');
+  const t = readTable(T_CONFIG);
+  const row = t.rows.find(r => r.key === key);
+  if (row) { row.value = value; row.updated_at = nowStr(); }
+  else t.rows.push({ key, value, updated_at: nowStr() });
+  writeTable(T_CONFIG, t);
+  return { key, value };
+}
+
 /* ---------- 超时告警（只读计算，不写 CSV） ---------- */
 // 规则（对应总纲步骤 6）：active 项目当前环节等待 > expected_hours（未配置默认 48h）为超时，
 // 超 2 倍为严重；escalated 项目与 return_count>=2 列为待关注项。
@@ -355,8 +383,10 @@ function hoursSince(t) {
 }
 
 function computeAlerts() {
-  const stages = getStages();
   const now = nowStr();
+  const enabled = getConfig('alert_enabled', 'on') === 'on';
+  if (!enabled) return { enabled: false, scanned_at: now, count: 0, alerts: [] };
+  const stages = getStages();
   const alerts = [];
   for (const p of listProjects()) {
     if (p.status === 'completed') continue;
@@ -385,17 +415,17 @@ function computeAlerts() {
       });
     }
   }
-  return { scanned_at: now, count: alerts.length, alerts };
+  return { enabled: true, scanned_at: now, count: alerts.length, alerts };
 }
 
 // 进程内定时检测（每 10 分钟）：结果写服务日志作留痕；企微外推暂缓后，此日志即告警留痕
-let lastAlertScan = null;
 function runAlertScan(trigger) {
   try {
-    lastAlertScan = computeAlerts();
-    if (lastAlertScan.count > 0) {
-      console.log('[' + lastAlertScan.scanned_at + '] 超时检测（' + trigger + '）：' + lastAlertScan.count + ' 条待关注');
-      lastAlertScan.alerts.forEach(a => console.log('  - [' + a.level + '] ' + a.project_id + ' ' + a.project_name + '：' + a.message));
+    const result = computeAlerts();
+    if (!result.enabled) return; // 管理员关闭时，定时扫描静默跳过
+    if (result.count > 0) {
+      console.log('[' + result.scanned_at + '] 超时检测（' + trigger + '）：' + result.count + ' 条待关注');
+      result.alerts.forEach(a => console.log('  - [' + a.level + '] ' + a.project_id + ' ' + a.project_name + '：' + a.message));
     }
   } catch (e) {
     console.error('超时检测失败：' + e);
@@ -456,6 +486,14 @@ async function handleApi(req, res, pathname) {
   }
   if (req.method === 'GET' && pathname === '/api/alerts') {
     return sendJSON(res, 200, { ok: true, data: computeAlerts() });
+  }
+  if (req.method === 'GET' && pathname === '/api/config') {
+    return sendJSON(res, 200, { ok: true, data: readTable(T_CONFIG).rows });
+  }
+  if (req.method === 'POST' && pathname === '/api/config/update') {
+    const body = await readBody(req);
+    const row = setConfig(String(body.key || ''), String(body.value || ''));
+    return sendJSON(res, 200, { ok: true, data: row });
   }
   if (req.method === 'POST' && pathname === '/api/users') {
     const row = addUser(await readBody(req));

@@ -292,3 +292,8 @@ select.cell-input{cursor:pointer;}
   .alert-item{flex-wrap:wrap;}
   .alert-msg{flex:1 1 100%;}
 }
+.alert-config-row{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.alert-config-info b{font-size:15px;color:var(--text,#1F2A44);}
+.alert-config-state{display:inline-flex;margin-left:10px;padding:1px 10px;border-radius:999px;font-size:12px;line-height:20px;border:1px solid;}
+.alert-config-state.on{color:#1B8A3F;border-color:#1B8A3F;background:#EAF7EE;}
+.alert-config-state.off{color:var(--text-2,#5A6B8C);border-color:var(--border,#D8DFEA);background:var(--bg,#F0F3F8);}
