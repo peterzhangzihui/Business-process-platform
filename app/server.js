@@ -117,9 +117,18 @@ function initData() {
     writeTable(T_CONFIG, {
       header: ['key', 'value', 'updated_at'],
       rows: [
-        { key: 'alert_enabled', value: 'on', updated_at: nowStr() }
+        { key: 'alert_enabled', value: 'on', updated_at: nowStr() },
+        { key: 'admin_password', value: 'admin123', updated_at: nowStr() },
+        { key: 'access_version', value: 'v2', updated_at: nowStr() }
       ]
     });
+  } else {
+    // 旧配置文件补种新增键（幂等，不覆盖已有值）
+    const t = readTable(T_CONFIG);
+    for (const [k, v] of [['admin_password', 'admin123'], ['access_version', 'v2']]) {
+      if (!t.rows.find(r => r.key === k)) t.rows.push({ key: k, value: v, updated_at: nowStr() });
+    }
+    writeTable(T_CONFIG, t);
   }
 }
 
@@ -361,7 +370,14 @@ const CONFIG_KEYS = {
   alert_danger_ratio: 'number',   // 危险级：等待超过预期时长的 N 倍
   alert_return_count: 'number',   // 危险级：退回次数达到 N 次
   alert_default_hours: 'number',  // 环节未配置预期时长时的默认预期（小时）
+  access_version: ['v1', 'v2', 'v3'], // 访客可用的最高版本（版本阶段控制）
 };
+// admin_password 不在 CONFIG_KEYS：只能经 /api/admin/password 修改，且 /api/config 永不返回它
+function isAdmin(req, body) {
+  const token = (req.headers['x-admin-token'] || (body && body.admin_token) || '').trim();
+  const pwd = getConfig('admin_password', '');
+  return pwd !== '' && token === pwd;
+}
 function getConfig(key, def) {
   try {
     const row = readTable(T_CONFIG).rows.find(r => r.key === key);
@@ -491,7 +507,9 @@ async function handleApi(req, res, pathname) {
     return sendJSON(res, 200, { ok: true, data: result });
   }
   if (req.method === 'POST' && pathname === '/api/stages/update') {
-    const row = updateStage(await readBody(req));
+    const body = await readBody(req);
+    if (!isAdmin(req, body)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
+    const row = updateStage(body);
     return sendJSON(res, 200, { ok: true, data: row });
   }
   if (req.method === 'POST' && pathname === '/api/escalate') {
@@ -508,24 +526,54 @@ async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/alerts') {
     return sendJSON(res, 200, { ok: true, data: computeAlerts() });
   }
+  if (req.method === 'GET' && pathname === '/api/public-info') {
+    // 公开只读：访客可用的版本上限（不含任何敏感配置）
+    return sendJSON(res, 200, { ok: true, data: { access_version: getConfig('access_version', 'v2') } });
+  }
+  if (req.method === 'POST' && pathname === '/api/admin/login') {
+    const body = await readBody(req);
+    if (isAdmin(req, body)) return sendJSON(res, 200, { ok: true, data: { role: 'admin' } });
+    return sendJSON(res, 200, { ok: false, error: '管理员口令错误' });
+  }
+  if (req.method === 'POST' && pathname === '/api/admin/password') {
+    const body = await readBody(req);
+    if (!isAdmin(req, body)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
+    const np = String(body.new_password || '').trim();
+    if (np.length < 4) return sendJSON(res, 200, { ok: false, error: '新口令至少 4 位' });
+    const t = readTable(T_CONFIG);
+    const row = t.rows.find(r => r.key === 'admin_password');
+    if (row) { row.value = np; row.updated_at = nowStr(); } else t.rows.push({ key: 'admin_password', value: np, updated_at: nowStr() });
+    writeTable(T_CONFIG, t);
+    return sendJSON(res, 200, { ok: true, data: { changed: true } });
+  }
   if (req.method === 'GET' && pathname === '/api/config') {
-    return sendJSON(res, 200, { ok: true, data: readTable(T_CONFIG).rows });
+    if (!isAdmin(req)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
+    // 永不返回口令本身
+    return sendJSON(res, 200, { ok: true, data: readTable(T_CONFIG).rows.filter(r => r.key !== 'admin_password') });
   }
   if (req.method === 'POST' && pathname === '/api/config/update') {
     const body = await readBody(req);
+    if (!isAdmin(req, body)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
+    if (body.key === 'admin_password') return sendJSON(res, 200, { ok: false, error: '口令请经 /api/admin/password 修改' });
     const row = setConfig(String(body.key || ''), String(body.value || ''));
     return sendJSON(res, 200, { ok: true, data: row });
   }
   if (req.method === 'POST' && pathname === '/api/users') {
-    const row = addUser(await readBody(req));
+    const body = await readBody(req);
+    if (!isAdmin(req, body)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
+    const row = addUser(body);
     return sendJSON(res, 200, { ok: true, data: row });
   }
   if (req.method === 'POST' && pathname === '/api/users/update') {
-    const row = updateUserRole(await readBody(req));
+    const body = await readBody(req);
+    if (!isAdmin(req, body)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
+    const row = updateUserRole(body);
     return sendJSON(res, 200, { ok: true, data: row });
   }
   if (req.method === 'POST' && pathname === '/api/users/delete') {
-    await deleteUser(await readBody(req));
+    const body = await readBody(req);
+    if (!isAdmin(req, body)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
+    await deleteUser(body);
     return sendJSON(res, 200, { ok: true, data: true });
   }
   return sendJSON(res, 404, { ok: false, error: '接口不存在：' + pathname });

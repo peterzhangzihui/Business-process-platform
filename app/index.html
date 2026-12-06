@@ -151,30 +151,57 @@
 
       <!-- ========== 视图：管理设置 ========== -->
       <div id="view-admin" style="display:none;">
-        <div class="panel">
-          <div class="panel-head"><h2>流程环节配置</h2><span class="sub">可编辑，保存后立即生效</span></div>
-          <div class="panel-body" id="adminTable"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h2>用户与角色</h2><span class="sub">给不同人员分配角色，各角色只看自己负责的环节</span></div>
+        <!-- 管理员身份门：未验证时只显示此区块 -->
+        <div class="panel" id="adminGate" style="display:none;">
+          <div class="panel-head"><h2>管理员验证</h2><span class="sub">管理设置仅限管理员操作</span></div>
           <div class="panel-body">
-            <div class="user-add">
-              <div class="field" style="margin-bottom:0;flex:1;"><input type="text" id="newUserName" placeholder="用户姓名"></div>
-              <div class="field" style="margin-bottom:0;"><select id="newUserRole"></select></div>
-              <button class="btn primary sm" id="btnAddUser">添加用户</button>
+            <div class="admin-gate-row">
+              <input type="password" id="adminPwdInput" placeholder="管理员口令" autocomplete="current-password">
+              <button class="btn primary sm" id="btnAdminLogin">进入管理</button>
             </div>
-            <div id="userTable" style="margin-top:16px;"></div>
-            <div class="hint" style="margin-top:12px;">当前为第一阶段演示：登录态由顶栏「角色切换」模拟；此处的用户-角色配置将在第二阶段接入真实登录后，用于自动识别操作人并过滤可见内容。</div>
+            <div class="hint" style="margin-top:10px;">验证通过后本次浏览器会话内不再重复询问（关闭浏览器后失效）。</div>
           </div>
         </div>
-        <div class="panel">
-          <div class="panel-head"><h2>告警设置</h2><span class="sub">告警开关 · 级别说明 · 阈值规则，对所有人生效</span></div>
-          <div class="panel-body" id="alertConfigBody"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h2>关于管理设置</h2></div>
-          <div class="panel-body">
-            <div class="hint">管理设置用于：流程环节顺序/名称、各环节负责角色、可见字段、人员-角色分配、超时与升级规则。<br>当前为第一阶段（最小雏形），以上配置以只读方式展示；<b>第二阶段</b>将支持管理员在线编辑并即时生效。</div>
+        <div id="adminBody" style="display:none;">
+          <div class="panel">
+            <div class="panel-head"><h2>流程环节配置</h2><span class="sub">可编辑，保存后立即生效</span>
+              <button class="btn sm" id="btnAdminLogout" style="margin-left:auto;">退出管理</button></div>
+            <div class="panel-body" id="adminTable"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>版本控制</h2><span class="sub">设定访客可用的最高版本阶段，对所有人生效</span></div>
+            <div class="panel-body" id="versionControlBody"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>用户与角色</h2><span class="sub">给不同人员分配角色，各角色只看自己负责的环节</span></div>
+            <div class="panel-body">
+              <div class="user-add">
+                <div class="field" style="margin-bottom:0;flex:1;"><input type="text" id="newUserName" placeholder="用户姓名"></div>
+                <div class="field" style="margin-bottom:0;"><select id="newUserRole"></select></div>
+                <button class="btn primary sm" id="btnAddUser">添加用户</button>
+              </div>
+              <div id="userTable" style="margin-top:16px;"></div>
+              <div class="hint" style="margin-top:12px;">当前为第一阶段演示：登录态由顶栏「角色切换」模拟；此处的用户-角色配置将在第二阶段接入真实登录后，用于自动识别操作人并过滤可见内容。</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>告警设置</h2><span class="sub">告警开关 · 级别说明 · 阈值规则，对所有人生效</span></div>
+            <div class="panel-body" id="alertConfigBody"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>管理员口令</h2><span class="sub">修改后请妥善保存，下次进入管理需用新口令</span></div>
+            <div class="panel-body">
+              <div class="admin-gate-row">
+                <input type="password" id="newAdminPwd" placeholder="新口令（至少 4 位）" autocomplete="new-password">
+                <button class="btn primary sm" id="btnChangePwd">修改口令</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>关于管理设置</h2></div>
+            <div class="panel-body">
+              <div class="hint">管理设置用于：流程环节顺序/名称、各环节负责角色、可见字段、人员-角色分配、超时与升级规则。<br>当前为第一阶段（最小雏形），以上配置以只读方式展示；<b>第二阶段</b>将支持管理员在线编辑并即时生效。</div>
+            </div>
           </div>
         </div>
       </div>

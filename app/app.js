@@ -18,11 +18,29 @@ const VERSIONS = {
 };
 let currentVersion = localStorage.getItem('demoVersion') || 'v2';
 
+/* ---------- 版本上限（管理员在管理设置中设定，对所有人生效） ---------- */
+const V_ORDER = ['v1', 'v2', 'v3'];
+let versionCeiling = 'v2';
+function clampVersion(v) { return V_ORDER.indexOf(v) > V_ORDER.indexOf(versionCeiling) ? versionCeiling : v; }
+async function loadPublicInfo() {
+  try { versionCeiling = (await api('/api/public-info')).access_version || 'v2'; } catch (e) { /* 保持默认 */ }
+}
+function refreshVersionSelect() {
+  const sel = $('versionSelect');
+  Array.prototype.forEach.call(sel.options, o => {
+    o.disabled = V_ORDER.indexOf(o.value) > V_ORDER.indexOf(versionCeiling);
+    if (o.disabled) o.textContent = VERSIONS[o.value].label + '（未开放）';
+    else o.textContent = VERSIONS[o.value].label;
+  });
+}
+
 function applyVersion(v) {
+  v = clampVersion(v);
   currentVersion = v;
   localStorage.setItem('demoVersion', v);
   document.body.dataset.version = v;
   renderExportSelect();
+  refreshVersionSelect();
   // 低版本不含的视图，若正在看则退回概览
   if ((v === 'v1' && (currentView === 'admin' || currentView === 'analytics')) ||
       (v === 'v2' && currentView === 'analytics')) {
@@ -38,7 +56,10 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+let adminToken = sessionStorage.getItem('adminToken') || '';
 async function api(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({}, opts.headers, adminToken ? { 'x-admin-token': adminToken } : {});
   const res = await fetch(path, opts);
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || '请求失败');
@@ -162,7 +183,84 @@ function switchView(view) {
   if (view === 'overview') { renderFlow(); renderAlerts(); }
   if (view === 'workbench') { renderWorkbench(); if (currentProjectId) openProject(currentProjectId); }
   if (view === 'todo') renderTodo();
-  if (view === 'admin') renderAdmin();
+  if (view === 'admin') enterAdminView();
+}
+
+/* ---------- 管理员身份门 ---------- */
+function enterAdminView() {
+  if (adminToken) {
+    $('adminGate').style.display = 'none';
+    $('adminBody').style.display = '';
+    renderAdmin();
+    renderVersionControl();
+  } else {
+    $('adminGate').style.display = '';
+    $('adminBody').style.display = 'none';
+    $('adminPwdInput').value = '';
+    setTimeout(() => $('adminPwdInput').focus(), 0);
+  }
+}
+$('btnAdminLogin').addEventListener('click', async () => {
+  const pwd = $('adminPwdInput').value;
+  if (!pwd) { showError('请输入管理员口令'); return; }
+  try {
+    await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_token: pwd }) })
+      .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error || '口令错误'); });
+    adminToken = pwd;
+    sessionStorage.setItem('adminToken', pwd);
+    showError('');
+    enterAdminView();
+  } catch (e) { showError(e.message); }
+});
+$('adminPwdInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnAdminLogin').click(); });
+$('btnAdminLogout').addEventListener('click', () => {
+  adminToken = '';
+  sessionStorage.removeItem('adminToken');
+  enterAdminView();
+});
+$('btnChangePwd').addEventListener('click', async () => {
+  const np = $('newAdminPwd').value.trim();
+  if (np.length < 4) { showError('新口令至少 4 位'); return; }
+  try {
+    await api('/api/admin/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_token: adminToken, new_password: np }) });
+    adminToken = np;
+    sessionStorage.setItem('adminToken', np);
+    $('newAdminPwd').value = '';
+    showError('管理员口令已修改，本次会话已自动续用新口令');
+  } catch (e) { showError(e.message); }
+});
+
+/* ---------- 版本控制（管理设置） ---------- */
+async function renderVersionControl() {
+  const el = $('versionControlBody');
+  try {
+    const rows = await api('/api/config');
+    const cur = (rows.find(r => r.key === 'access_version') || {}).value || versionCeiling;
+    el.innerHTML =
+      '<div class="alert-config-row">' +
+      '<div class="alert-config-info"><b>访客可用最高版本</b><span class="alert-config-state on">' + (VERSIONS[cur] ? VERSIONS[cur].badge : cur) + '</span>' +
+      '<span class="muted">　低于上限的版本访客可自行切换</span></div>' +
+      '<select id="ceilSelect" class="cell-input" style="width:200px;height:34px;">' +
+      V_ORDER.map(v => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + VERSIONS[v].label + '</option>').join('') +
+      '</select>' +
+      '<button class="btn primary sm" id="btnSaveCeil">保存</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:10px;">设为「基础版」时，升级评审、超时告警等阶段二及以上功能对所有人隐藏（含导航入口与顶栏切换项）；设回专业版即刻恢复。</div>';
+    $('btnSaveCeil').addEventListener('click', async () => {
+      try {
+        await api('/api/config/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'access_version', value: $('ceilSelect').value }) });
+        await loadPublicInfo();
+        if (V_ORDER.indexOf(currentVersion) > V_ORDER.indexOf(versionCeiling)) {
+          applyVersion(versionCeiling);
+          $('versionSelect').value = currentVersion;
+        } else {
+          refreshVersionSelect();
+        }
+        showError('');
+        renderVersionControl();
+      } catch (e) { showError(e.message); }
+    });
+  } catch (e) { el.innerHTML = '<div class="alert-empty">加载失败：' + esc(e.message) + '</div>'; }
 }
 
 document.querySelectorAll('.nav-item').forEach(a => a.addEventListener('click', () => switchView(a.dataset.view)));
@@ -775,6 +873,8 @@ initResizer('resizerWb', '.wb-left', 240, 640);
 /* ================= 启动 ================= */
 (async function init() {
   try {
+    await loadPublicInfo();
+    currentVersion = clampVersion(localStorage.getItem('demoVersion') || 'v2');
     applyVersion(currentVersion);
     $('versionSelect').value = currentVersion;
     showError('');
