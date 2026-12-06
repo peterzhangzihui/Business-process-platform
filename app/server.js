@@ -345,6 +345,63 @@ function review(body) {
   return { project: p };
 }
 
+/* ---------- 超时告警（只读计算，不写 CSV） ---------- */
+// 规则（对应总纲步骤 6）：active 项目当前环节等待 > expected_hours（未配置默认 48h）为超时，
+// 超 2 倍为严重；escalated 项目与 return_count>=2 列为待关注项。
+function hoursSince(t) {
+  const d = new Date(String(t).replace(/-/g, '/'));
+  if (isNaN(d.getTime())) return null;
+  return (Date.now() - d.getTime()) / 3600000;
+}
+
+function computeAlerts() {
+  const stages = getStages();
+  const now = nowStr();
+  const alerts = [];
+  for (const p of listProjects()) {
+    if (p.status === 'completed') continue;
+    const stage = stages.find(s => Number(s.stage_no) === Number(p.current_stage));
+    const expectH = Number(stage && stage.expected_hours) > 0 ? Number(stage.expected_hours) : 48;
+    const waited = hoursSince(p.stage_started_at);
+    const base = {
+      project_id: p.project_id,
+      project_name: p.project_name,
+      current_stage: p.current_stage,
+      stage_name: p.current_stage_name || (stage ? stage.stage_name : ''),
+      expected_hours: expectH,
+      waited_hours: waited == null ? '' : Number(waited.toFixed(1)),
+    };
+    if (p.status === 'escalated') {
+      alerts.push({ ...base, level: 'info', type: 'escalated', message: '已升级待评审（升级至 ' + (p.escalated_to || '—') + '）' });
+    }
+    if (Number(p.return_count || 0) >= 2) {
+      alerts.push({ ...base, level: 'danger', type: 'repeat_return', message: '退回次数已达 ' + p.return_count + ' 次，建议人工介入' });
+    }
+    if (p.status === 'active' && waited != null && waited > expectH) {
+      const severe = waited > expectH * 2;
+      alerts.push({
+        ...base, level: severe ? 'danger' : 'warn', type: 'timeout',
+        message: '当前环节已等待 ' + Number(waited.toFixed(1)) + ' 小时，超过预期 ' + expectH + ' 小时' + (severe ? '的 2 倍' : ''),
+      });
+    }
+  }
+  return { scanned_at: now, count: alerts.length, alerts };
+}
+
+// 进程内定时检测（每 10 分钟）：结果写服务日志作留痕；企微外推暂缓后，此日志即告警留痕
+let lastAlertScan = null;
+function runAlertScan(trigger) {
+  try {
+    lastAlertScan = computeAlerts();
+    if (lastAlertScan.count > 0) {
+      console.log('[' + lastAlertScan.scanned_at + '] 超时检测（' + trigger + '）：' + lastAlertScan.count + ' 条待关注');
+      lastAlertScan.alerts.forEach(a => console.log('  - [' + a.level + '] ' + a.project_id + ' ' + a.project_name + '：' + a.message));
+    }
+  } catch (e) {
+    console.error('超时检测失败：' + e);
+  }
+}
+
 /* ================= HTTP ================= */
 function sendJSON(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -397,6 +454,9 @@ async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/users') {
     return sendJSON(res, 200, { ok: true, data: listUsers() });
   }
+  if (req.method === 'GET' && pathname === '/api/alerts') {
+    return sendJSON(res, 200, { ok: true, data: computeAlerts() });
+  }
   if (req.method === 'POST' && pathname === '/api/users') {
     const row = addUser(await readBody(req));
     return sendJSON(res, 200, { ok: true, data: row });
@@ -438,4 +498,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log('业务协作轻应用已启动：http://localhost:' + PORT);
+  runAlertScan('启动');
+  setInterval(() => runAlertScan('定时'), 10 * 60 * 1000); // 每 10 分钟
 });

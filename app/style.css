@@ -272,3 +272,23 @@ select.cell-input{cursor:pointer;}
   .user-add .field{flex:1 1 100%;}
   .btn{height:36px;}
 }
+
+/* ================= 超时告警卡片 ================= */
+.alert-empty{color:var(--text-2,#5A6B8C);font-size:14px;padding:8px 2px;}
+.alert-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;margin-bottom:8px;background:var(--bg,#F0F3F8);border-left:3px solid var(--border,#D8DFEA);}
+.alert-item:last-child{margin-bottom:0;}
+.alert-item.lv-warn{border-left-color:var(--warning,#E37318);background:var(--warning-light,#FFF3E0);}
+.alert-item.lv-danger{border-left-color:var(--danger,#D54941);background:var(--danger-light,#FDECF0);}
+.alert-item.lv-info{border-left-color:var(--primary,#2875FF);background:rgba(40,117,255,.06);}
+.alert-badge{flex:none;font-size:12px;line-height:20px;padding:1px 10px;border-radius:999px;background:#fff;color:var(--text-2,#5A6B8C);border:1px solid var(--border,#D8DFEA);}
+.lv-warn .alert-badge{color:var(--warning,#E37318);border-color:var(--warning,#E37318);}
+.lv-danger .alert-badge{color:var(--danger,#D54941);border-color:var(--danger,#D54941);}
+.lv-info .alert-badge{color:var(--primary,#2875FF);border-color:var(--primary,#2875FF);}
+.alert-main{flex:none;display:flex;flex-direction:column;min-width:140px;max-width:220px;}
+.alert-main b{font-size:14px;color:var(--text,#1F2A44);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.alert-sub{font-size:12px;color:var(--text-2,#5A6B8C);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.alert-msg{font-size:13px;color:var(--text-2,#5A6B8C);flex:1;}
+@media (max-width:720px){
+  .alert-item{flex-wrap:wrap;}
+  .alert-msg{flex:1 1 100%;}
+}

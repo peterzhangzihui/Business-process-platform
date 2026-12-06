@@ -159,7 +159,7 @@ function switchView(view) {
   });
   $('pageTitle').textContent = VIEW_TITLES[view];
   showError('');
-  if (view === 'overview') renderFlow();
+  if (view === 'overview') { renderFlow(); renderAlerts(); }
   if (view === 'workbench') { renderWorkbench(); if (currentProjectId) openProject(currentProjectId); }
   if (view === 'todo') renderTodo();
   if (view === 'admin') renderAdmin();
@@ -174,6 +174,36 @@ function renderFlow() {
       '<div class="flow-step"><div class="f-num">' + s.stage_no + '</div><div class="f-name">' + esc(s.stage_name) + '</div></div>';
   }).join('');
 }
+
+/* ---------- 超时告警卡片（服务端 /api/alerts 实时计算） ---------- */
+let lastAlerts = [];
+async function renderAlerts() {
+  const body = $('alertBody');
+  try {
+    const data = await api('/api/alerts');
+    lastAlerts = data.alerts || [];
+    $('alertSummary').textContent = data.scanned_at ? '检测时间 ' + data.scanned_at : '';
+    if (!lastAlerts.length) {
+      body.innerHTML = '<div class="alert-empty">暂无超时与待关注项，全部环节正常推进。</div>';
+      return;
+    }
+    const LV = { danger: '危险', warn: '超时', info: '待关注' };
+    body.innerHTML = lastAlerts.map(a =>
+      '<div class="alert-item lv-' + a.level + '">' +
+      '<span class="alert-badge">' + (LV[a.level] || a.level) + '</span>' +
+      '<div class="alert-main"><b>' + esc(a.project_name) + '</b><span class="alert-sub">环节 ' + esc(a.current_stage) + ' · ' + esc(a.stage_name) + '</span></div>' +
+      '<div class="alert-msg">' + esc(a.message) + '</div>' +
+      '</div>').join('');
+  } catch (e) {
+    body.innerHTML = '<div class="alert-empty">告警加载失败：' + esc(e.message) + '</div>';
+  }
+}
+function exportAlerts() {
+  const header = ['project_id', 'project_name', 'current_stage', 'stage_name', 'type', 'level', 'message', 'waited_hours', 'expected_hours', 'scanned_at'];
+  const rows = lastAlerts.map(a => ({ ...a, scanned_at: $('alertSummary').textContent.replace('检测时间 ', '') }));
+  downloadCSV('超时告警清单_' + stamp() + '.csv', header, rows);
+}
+$('btnExportAlerts').addEventListener('click', exportAlerts);
 
 /* ================= 工作台 ================= */
 function renderWorkbench() {
@@ -647,6 +677,7 @@ initResizer('resizerWb', '.wb-left', 240, 640);
     await loadProjects();
     await loadUsers();
     renderFlow();
+    renderAlerts();
     renderWorkbench();
     syncRole();
   } catch (e) { showError(e.message); }
