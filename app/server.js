@@ -660,8 +660,7 @@ async function handleApi(req, res, pathname) {
     return sendJSON(res, 200, { ok: true, data: { changed: true } });
   }
   if (req.method === 'GET' && pathname === '/api/config') {
-    if (!isAdmin(req)) return sendJSON(res, 200, { ok: false, error: '需管理员身份' });
-    // 永不返回口令本身
+    // 只读公开：普通用户可查看系统配置了解规则（永不返回口令本身）；修改仍走 /api/config/update 且强制校验管理员
     return sendJSON(res, 200, { ok: true, data: readTable(T_CONFIG).rows.filter(r => r.key !== 'admin_password') });
   }
   if (req.method === 'POST' && pathname === '/api/config/update') {

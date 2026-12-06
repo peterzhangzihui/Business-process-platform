@@ -316,6 +316,10 @@ select.cell-input{cursor:pointer;}
 .rule-tip{font-size:12px;}
 .admin-gate-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 .admin-gate-row input{width:240px;height:34px;padding:0 10px;border:1px solid var(--border,#D8DFEA);border-radius:6px;font-size:14px;}
+/* 管理设置只读态：普通用户可见全部配置，但编辑控件禁用（服务端写接口仍强制校验管理员令牌） */
+#adminBody.ro .cell-input,#adminBody.ro select,#adminBody.ro input,#adminBody.ro .btn{pointer-events:none;opacity:.55;}
+#adminBody.ro .st-save,#adminBody.ro .st-save-role,#adminBody.ro .btn-del{display:none;}
+#adminBody.ro .user-add{display:none;}
 
 /* ================= 分析看板 ================= */
 .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;}

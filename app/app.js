@@ -51,11 +51,10 @@ function applyVersion(v) {
   renderExportSelect();
   refreshVersionSelect();
   // 低版本不含的视图，若正在看则退回概览
-  if (v === 'v1' && (currentView === 'admin' || currentView === 'analytics')) {
+  if ((v === 'v1' && (currentView === 'admin' || currentView === 'analytics')) ||
+      (v === 'v2' && currentView === 'analytics')) {
     switchView('overview');
   }
-  // 管理设置页内的分析看板随版本联动（升到 v3 时补拉数据）
-  if (currentView === 'admin') renderAnalyticsIfVisible();
   // 顶栏版本徽标
   $('versionBadge').textContent = VERSIONS[v].badge;
 }
@@ -184,7 +183,7 @@ async function loadUsers() { users = await api('/api/users'); }
 function switchView(view) {
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === view));
-  ['overview', 'workbench', 'todo', 'admin', 'account'].forEach(v => {
+  ['overview', 'workbench', 'todo', 'analytics', 'admin', 'account'].forEach(v => {
     $('view-' + v).style.display = v === view ? '' : 'none';
   });
   $('pageTitle').textContent = VIEW_TITLES[view];
@@ -192,27 +191,22 @@ function switchView(view) {
   if (view === 'overview') { renderFlow(); renderAlerts(); }
   if (view === 'workbench') { renderWorkbench(); if (currentProjectId) openProject(currentProjectId); }
   if (view === 'todo') renderTodo();
-  if (view === 'admin') { enterAdminView(); renderAnalyticsIfVisible(); }
+  if (view === 'analytics') renderAnalytics();
+  if (view === 'admin') enterAdminView();
 }
 
-// 分析看板在管理设置页内（v3 门控，无需口令）；仅 v3 时拉取数据
-function renderAnalyticsIfVisible() {
-  if (V_ORDER.indexOf(currentVersion) >= V_ORDER.indexOf('v3')) renderAnalytics();
-}
-
-/* ---------- 管理员身份门 ---------- */
+/* ---------- 管理设置：全员可见（只读），管理员口令解锁编辑 ---------- */
 function enterAdminView() {
-  if (adminToken) {
-    $('adminGate').style.display = 'none';
-    $('adminBody').style.display = '';
-    renderAdmin();
-    renderVersionControl();
-  } else {
-    $('adminGate').style.display = '';
-    $('adminBody').style.display = 'none';
-    $('adminPwdInput').value = '';
-    setTimeout(() => $('adminPwdInput').focus(), 0);
-  }
+  const isAdmin = !!adminToken;
+  $('adminGate').style.display = isAdmin ? 'none' : '';
+  $('adminBody').style.display = '';
+  $('adminBody').classList.toggle('ro', !isAdmin);
+  $('btnAdminLogout').style.display = isAdmin ? '' : 'none';
+  $('pwdPanel').style.display = isAdmin ? '' : 'none';
+  if (!isAdmin) $('adminPwdInput').value = '';
+  renderAdmin();
+  renderVersionControl();
+  if (!isAdmin) setTimeout(() => $('adminPwdInput').focus(), 0);
 }
 $('btnAdminLogin').addEventListener('click', async () => {
   const pwd = $('adminPwdInput').value;
@@ -802,7 +796,9 @@ function renderAdmin() {
 }
 
 function roleOptions(selected) {
-  return ROLE_LIST.map(r => '<option value="' + r + '"' + (r === selected ? ' selected' : '') + '>' + r + '</option>').join('');
+  // 无岗位时如实显示「（未分配）」，不默认显示第一个岗位角色
+  const list = selected ? ROLE_LIST : [''].concat(ROLE_LIST);
+  return list.map(r => '<option value="' + r + '"' + (r === selected ? ' selected' : '') + '>' + (r || '（未分配）') + '</option>').join('');
 }
 
 function escOptions(selected) {
