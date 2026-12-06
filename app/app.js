@@ -6,7 +6,16 @@ let currentProjectId = null;
 let currentView = 'overview';
 
 const ROLE_LIST = ['销售', '设计', '采购', '生产', '配送', '安装', '财务'];
+// ROLE_LIST_ADMIN 仅用于「升级评审对象」下拉：升级给管理层 = 岗位角色 或 系统管理员
 const ROLE_LIST_ADMIN = ROLE_LIST.concat(['管理员']);
+// 系统管理员与岗位角色是两个概念：岗位角色决定负责哪些环节；is_admin 是系统权限开关，不用下拉互斥选择
+function currentUserId() { return $('roleSelect').value; }
+function currentUser() { return users.find(u => u.user_id === currentUserId()) || null; }
+function currentRole() {
+  const u = currentUser();
+  if (u) return u.role || '（未分配岗位）';
+  return $('roleSelect').value; // 兼容旧演示选项
+}
 
 const VIEW_TITLES = { overview: '概览', workbench: '项目工作台', todo: '我的待办', admin: '管理设置', analytics: '分析看板', account: '账号信息' };
 
@@ -51,7 +60,6 @@ function applyVersion(v) {
 }
 
 function $(id) { return document.getElementById(id); }
-function currentRole() { return $('roleSelect').value; }
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -695,7 +703,7 @@ function renderAdmin() {
 }
 
 function roleOptions(selected) {
-  return ROLE_LIST_ADMIN.map(r => '<option value="' + r + '"' + (r === selected ? ' selected' : '') + '>' + r + '</option>').join('');
+  return ROLE_LIST.map(r => '<option value="' + r + '"' + (r === selected ? ' selected' : '') + '>' + r + '</option>').join('');
 }
 
 function escOptions(selected) {
@@ -709,12 +717,16 @@ function renderUserTable() {
     return;
   }
   el.innerHTML = '<div class="table-scroll"><table class="table"><thead><tr>' +
-    '<th>编号</th><th>姓名</th><th>角色</th><th>创建时间</th><th>操作</th>' +
+    '<th>编号</th><th>姓名</th><th>岗位角色</th><th>系统管理员</th><th>创建时间</th><th>操作</th>' +
     '</tr></thead><tbody>' +
     users.map(u => '<tr>' +
       '<td>' + esc(u.user_id) + '</td>' +
       '<td>' + esc(u.user_name) + '</td>' +
       '<td><select class="role-cell" data-id="' + esc(u.user_id) + '">' + roleOptions(u.role) + '</select></td>' +
+      '<td><select class="admin-cell" data-id="' + esc(u.user_id) + '">' +
+        '<option value="否"' + (u.is_admin !== '是' ? ' selected' : '') + '>否</option>' +
+        '<option value="是"' + (u.is_admin === '是' ? ' selected' : '') + '>是</option>' +
+      '</select></td>' +
       '<td class="muted">' + esc(u.created_at) + '</td>' +
       '<td><button class="btn sm st-save-role" data-id="' + esc(u.user_id) + '">保存</button> <button class="btn sm btn-del" data-id="' + esc(u.user_id) + '">删除</button></td>' +
       '</tr>').join('') +
@@ -723,13 +735,16 @@ function renderUserTable() {
   el.querySelectorAll('.st-save-role').forEach(b => b.addEventListener('click', async () => {
     const tr = b.closest('tr');
     const role = tr.querySelector('.role-cell').value;
+    const is_admin = tr.querySelector('.admin-cell').value;
     try {
       await api('/api/users/update', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: b.dataset.id, role })
+        body: JSON.stringify({ user_id: b.dataset.id, role, is_admin })
       });
       await loadUsers();
       renderUserTable();
+      renderRoleSwitch();
+      syncRole();
     } catch (e) { showError(e.message); }
   }));
 
@@ -742,16 +757,32 @@ function renderUserTable() {
       });
       await loadUsers();
       renderUserTable();
+      renderRoleSwitch();
+      syncRole();
     } catch (e) { showError(e.message); }
   }));
 }
 
 /* ================= 账号 ================= */
+/* ---------- 顶栏演示身份：从用户表选人（岗位 + 系统管理员随人走） ---------- */
+function renderRoleSwitch() {
+  if (!users.length) return;
+  $('roleSelect').innerHTML = users.map(u =>
+    '<option value="' + esc(u.user_id) + '">' + esc(u.user_name) + '（' + esc(u.role || '未分配岗位') + (u.is_admin === '是' ? ' · 管理员' : '') + '）</option>'
+  ).join('');
+  const saved = users.find(u => u.user_id === localStorage.getItem('demoUser'));
+  $('roleSelect').value = (saved || users[0]).user_id;
+}
+
 function syncRole() {
+  const u = currentUser();
   const role = currentRole();
-  $('sbRole').textContent = role;
+  const isAdmin = u && u.is_admin === '是';
+  $('sbName').textContent = u ? u.user_name : '演示用户';
+  $('sbAvatar').textContent = u ? u.user_name.slice(0, 1) : '演';
+  $('sbRole').textContent = isAdmin ? role + ' · 系统管理员' : role;
   $('accRole').textContent = role;
-  $('accRoleBadge').textContent = role;
+  $('accRoleBadge').textContent = isAdmin ? role + ' · 管理员' : role;
   if (currentView === 'todo') renderTodo();
   if (currentView === 'workbench' && currentProjectId) openProject(currentProjectId);
 }
@@ -794,7 +825,10 @@ $('btnCreate').addEventListener('click', async () => {
   } catch (e) { showError(e.message); }
 });
 
-$('roleSelect').addEventListener('change', syncRole);
+$('roleSelect').addEventListener('change', () => {
+  localStorage.setItem('demoUser', $('roleSelect').value);
+  syncRole();
+});
 
 /* ---------- 版本切换 ---------- */
 $('versionSelect').value = currentVersion;
@@ -836,6 +870,8 @@ $('btnAddUser').addEventListener('click', async () => {
     $('newUserName').value = '';
     await loadUsers();
     renderUserTable();
+    renderRoleSwitch();
+    syncRole();
   } catch (e) { showError(e.message); }
 });
 
@@ -881,6 +917,7 @@ initResizer('resizerWb', '.wb-left', 240, 640);
     await loadStages();
     await loadProjects();
     await loadUsers();
+    renderRoleSwitch();
     renderFlow();
     renderAlerts();
     renderWorkbench();

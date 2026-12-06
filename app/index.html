@@ -52,17 +52,9 @@
         </div>
         <button class="btn sm" id="btnMobilePreview" title="在手机视口预览当前页面">手机预览</button>
         <div class="role-switch">
-          <label>当前角色</label>
-          <select id="roleSelect">
-            <option value="销售">销售</option>
-            <option value="设计">设计</option>
-            <option value="采购">采购</option>
-            <option value="生产">生产</option>
-            <option value="配送">配送</option>
-            <option value="安装">安装</option>
-            <option value="财务">财务</option>
-          </select>
-          <i class="tip" data-tip="演示用角色切换。正式使用时，登录身份与角色由部署环境统一管理，此处仅用于体验不同岗位视角。">!</i>
+          <label>演示身份</label>
+          <select id="roleSelect"></select>
+          <i class="tip" data-tip="演示登录：从「管理设置 → 用户与角色」的人员列表中选择身份，顶栏/侧栏/账号页同步显示其岗位角色与系统管理员标记。正式使用时由部署环境统一管理登录。">!</i>
         </div>
         <div class="tb-avatar">张</div>
       </div>
@@ -232,9 +224,9 @@
                 <div style="font-size:18px;font-weight:600;line-height:28px;">张工 <span class="badge active" id="accRoleBadge">销售</span></div>
                 <div class="hint" style="margin-top:4px;">业务流协作平台 · 演示账号</div>
                 <div class="acc-rows">
-                  <div class="acc-row"><span class="acc-k">当前角色</span><span id="accRole">销售</span></div>
+                  <div class="acc-row"><span class="acc-k">岗位角色</span><span id="accRole">销售</span></div>
                   <div class="acc-row"><span class="acc-k">所属岗位</span><span>乙方业务团队</span></div>
-                  <div class="acc-row"><span class="acc-k">登录方式</span><span>演示模式（部署环境统一管理登录与角色映射）</span></div>
+                  <div class="acc-row"><span class="acc-k">登录方式</span><span>演示模式（顶栏「演示身份」选择；正式部署后由环境统一管理登录）</span></div>
                 </div>
               </div>
             </div>
@@ -244,8 +236,8 @@
           <div class="panel-head"><h2>关于登录与权限</h2></div>
           <div class="panel-body">
             <div class="hint" style="line-height:24px;">
-              本应用采用「页面按角色过滤视图」的方式实现不同岗位看到不同内容，用于体验与防误操作。<br>
-              系统级成员权限由<b>部署环境的登录与角色映射</b>承担（第二阶段独立部署时接入），字段级系统强制隔离不在本应用承诺范围内。
+              角色分两层：<b>岗位角色</b>（销售/设计等）决定负责哪些流程环节、看到哪些待办；<b>系统管理员</b>（用户表中的开关）是系统权限标记，配合管理员口令进入「管理设置」。<br>
+              顶栏「演示身份」从用户表选人，姓名、岗位、管理员标记随所选人员同步显示；正式使用时由部署环境的登录体系承担。
             </div>
           </div>
         </div>

@@ -107,11 +107,19 @@ function initData() {
   }
   if (!fs.existsSync(path.join(DATA_DIR, T_USERS))) {
     writeTable(T_USERS, {
-      header: ['user_id', 'user_name', 'role', 'created_at'],
+      header: ['user_id', 'user_name', 'role', 'is_admin', 'created_at'],
       rows: [
-        { user_id: 'U001', user_name: '张工', role: '销售', created_at: nowStr() }
+        { user_id: 'U001', user_name: '张工', role: '销售', is_admin: '是', created_at: nowStr() }
       ]
     });
+  } else if (!readTable(T_USERS).header.includes('is_admin')) {
+    // 迁移：补 is_admin 列；旧数据中 role='管理员' 拆为 is_admin='是'（岗位留空待分配）
+    const t = readTable(T_USERS);
+    const rows = t.rows.map(r => {
+      const wasAdmin = String(r.role || '').trim() === '管理员';
+      return { user_id: r.user_id, user_name: r.user_name, role: wasAdmin ? '' : (r.role || ''), is_admin: wasAdmin ? '是' : '否', created_at: r.created_at };
+    });
+    writeTable(T_USERS, { header: ['user_id', 'user_name', 'role', 'is_admin', 'created_at'], rows });
   }
   if (!fs.existsSync(path.join(DATA_DIR, T_CONFIG))) {
     writeTable(T_CONFIG, {
@@ -168,11 +176,12 @@ function genUserId(rows) { return 'U' + String(rows.length + 1).padStart(3, '0')
 function addUser(body) {
   const user_name = String(body.user_name || '').trim();
   const role = String(body.role || '').trim();
+  const is_admin = body.is_admin === '是' ? '是' : '否';
   if (!user_name) throw new Error('缺少用户姓名');
-  if (!role) throw new Error('缺少角色');
+  if (!role) throw new Error('缺少岗位角色');
   const t = readTable(T_USERS);
   if (t.rows.some(r => r.user_name === user_name)) throw new Error('用户已存在：' + user_name);
-  const row = { user_id: genUserId(t.rows), user_name, role, created_at: nowStr() };
+  const row = { user_id: genUserId(t.rows), user_name, role, is_admin, created_at: nowStr() };
   t.rows.push(row);
   writeTable(T_USERS, t);
   return row;
@@ -180,12 +189,15 @@ function addUser(body) {
 
 function updateUserRole(body) {
   const user_id = String(body.user_id || '');
-  const role = String(body.role || '').trim();
-  if (!role) throw new Error('缺少角色');
   const t = readTable(T_USERS);
   const u = t.rows.find(r => r.user_id === user_id);
   if (!u) throw new Error('用户不存在：' + user_id);
-  u.role = role;
+  if (body.role !== undefined) {
+    const role = String(body.role).trim();
+    if (!role) throw new Error('岗位角色不能为空');
+    u.role = role;
+  }
+  if (body.is_admin !== undefined) u.is_admin = body.is_admin === '是' ? '是' : '否';
   writeTable(T_USERS, t);
   return u;
 }
