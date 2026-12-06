@@ -515,6 +515,8 @@ function buildTabs(){
   window.addEventListener("scroll",()=>{
     let cur = 0;
     targets.forEach((el,i)=>{ if(el.getBoundingClientRect().top <= 90) cur = i; });
+    // 已滚动到页底时，点亮最后一个标签（页尾模块到不了视口顶部）
+    if(window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) cur = targets.length-1;
     setActive(cur);
   },{passive:true});
   setActive(0);
