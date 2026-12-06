@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>业务流协作平台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <!-- 侧边导航 -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">协</div>
+      <div>
+        <div class="logo-name">业务流协作平台</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a class="nav-item active" data-view="overview"><span class="nav-icon">总</span><span class="nav-text">概览</span></a>
+      <a class="nav-item" data-view="workbench"><span class="nav-icon">项</span><span class="nav-text">项目工作台</span></a>
+      <a class="nav-item" data-view="todo"><span class="nav-icon">待</span><span class="nav-text">我的待办</span><span class="nav-badge" id="todoBadge" style="display:none;">0</span></a>
+      <a class="nav-item" data-view="admin"><span class="nav-icon">设</span><span class="nav-text">管理设置</span></a>
+      <a class="nav-item" data-view="account"><span class="nav-icon">账</span><span class="nav-text">账号信息</span></a>
+    </nav>
+    <div class="sidebar-user">
+      <div class="avatar" id="sbAvatar">张</div>
+      <div class="u-info">
+        <div class="u-name" id="sbName">张工</div>
+        <div class="u-role" id="sbRole">销售</div>
+      </div>
+    </div>
+  </aside>
+  <div class="resizer" id="resizerSidebar" title="拖动调整侧边栏宽度"></div>
+
+  <!-- 主区 -->
+  <div class="main">
+    <header class="topbar">
+      <div class="page-title" id="pageTitle">概览</div>
+      <div class="tb-right">
+        <div class="role-switch">
+          <label>当前角色</label>
+          <select id="roleSelect">
+            <option value="销售">销售</option>
+            <option value="设计">设计</option>
+            <option value="采购">采购</option>
+            <option value="生产">生产</option>
+            <option value="配送">配送</option>
+            <option value="安装">安装</option>
+            <option value="财务">财务</option>
+          </select>
+          <i class="tip" data-tip="演示用角色切换。正式使用时，登录身份与角色由部署环境统一管理，此处仅用于体验不同岗位视角。">!</i>
+        </div>
+        <div class="tb-avatar">张</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div id="errorBar"></div>
+
+      <!-- ========== 视图：概览 ========== -->
+      <div id="view-overview">
+        <div class="hero">
+          <h1>业务流协作平台</h1>
+          <div class="hero-desc">把「销售 → 设计 → 采购 → 生产 → 配送 → 安装 → 财务」的 9 个接力环节搬上线。每一步谁在做、做了什么、何时完成，全程留痕、一目了然，彻底解决"交货时间到了才发现还没生产"的协同断层。</div>
+          <div class="hero-tags">
+            <span class="hero-tag">接力式流程</span>
+            <span class="hero-tag">状态透明</span>
+            <span class="hero-tag">全程留痕</span>
+            <span class="hero-tag">角色分工</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>业务流程总览</h2><span class="sub">9 个环节 · 接力推进</span></div>
+          <div class="panel-body">
+            <div id="flowContainer" class="flow"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>核心能力</h2></div>
+          <div class="panel-body">
+            <div class="cap-grid">
+              <div class="cap"><div class="c-icon">接</div><div class="c-t">接力推进</div><div class="c-d">每个项目同一时刻只有一个环节在办，当前环节完成后自动流转到下一环节。</div></div>
+              <div class="cap"><div class="c-icon">透</div><div class="c-t">状态透明</div><div class="c-d">随时看清每个项目走到哪一步、上一步是谁做的、等待了多久。</div></div>
+              <div class="cap"><div class="c-icon">痕</div><div class="c-t">全程留痕</div><div class="c-d">每个环节的完成人、完成内容、核心产物、核心结论完整记录，可追溯。</div></div>
+              <div class="cap"><div class="c-icon">岗</div><div class="c-t">角色分工</div><div class="c-d">按岗位视角看数据，各角色只关注自己负责的环节，减少信息干扰。</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>如何使用</h2></div>
+          <div class="panel-body">
+            <div class="flow">
+              <div class="flow-step"><div class="f-num">1</div><div class="f-name">新建项目</div></div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step"><div class="f-num">2</div><div class="f-name">逐环节填写并推进</div></div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step"><div class="f-num">3</div><div class="f-name">查看流转记录</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== 视图：项目工作台 ========== -->
+      <div id="view-workbench" style="display:none;">
+        <div class="workbench">
+          <div class="wb-left">
+            <div class="panel">
+              <div class="panel-head"><h2>项目列表</h2><div style="display:flex;gap:8px;"><button class="btn sm" id="btnExport" title="导出全部项目为 CSV">导出 CSV</button><button class="btn primary sm" id="btnNew">+ 新建</button></div></div>
+              <div class="panel-body" style="display:none;" id="newForm">
+                <div class="field"><label>项目名称<span class="req">*</span><i class="tip" data-tip="项目的名称，如「XX 大厦 LED 屏工程」">!</i></label><input type="text" id="newName" placeholder="如：XX 大厦 LED 屏"></div>
+                <div class="field"><label>甲方（客户）名称<i class="tip" data-tip="合作方（甲方）名称，选填">!</i></label><input type="text" id="newCustomer" placeholder="选填"></div>
+                <div style="display:flex;gap:8px;"><button class="btn primary sm" id="btnCreate">创建项目</button><button class="btn sm" id="btnCancel">取消</button></div>
+              </div>
+              <div id="wbLeftList"></div>
+            </div>
+          </div>
+          <div class="resizer" id="resizerWb" title="拖动调整列表与详情比例"></div>
+          <div class="wb-right" id="wbRight"></div>
+        </div>
+      </div>
+
+      <!-- ========== 视图：我的待办 ========== -->
+      <div id="view-todo" style="display:none;">
+        <div class="panel">
+          <div class="panel-head"><h2>我的待办</h2><span class="sub" id="todoSub"></span></div>
+          <div class="panel-body" id="todoList"></div>
+        </div>
+      </div>
+
+      <!-- ========== 视图：管理设置 ========== -->
+      <div id="view-admin" style="display:none;">
+        <div class="panel">
+          <div class="panel-head"><h2>流程环节配置</h2><span class="sub">第二阶段支持在线编辑，当前为只读</span></div>
+          <div class="panel-body" id="adminTable"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>用户与角色</h2><span class="sub">给不同人员分配角色，各角色只看自己负责的环节</span></div>
+          <div class="panel-body">
+            <div class="user-add">
+              <div class="field" style="margin-bottom:0;flex:1;"><input type="text" id="newUserName" placeholder="用户姓名"></div>
+              <div class="field" style="margin-bottom:0;"><select id="newUserRole"></select></div>
+              <button class="btn primary sm" id="btnAddUser">添加用户</button>
+            </div>
+            <div id="userTable" style="margin-top:16px;"></div>
+            <div class="hint" style="margin-top:12px;">当前为第一阶段演示：登录态由顶栏「角色切换」模拟；此处的用户-角色配置将在第二阶段接入真实登录后，用于自动识别操作人并过滤可见内容。</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>关于管理设置</h2></div>
+          <div class="panel-body">
+            <div class="hint">管理设置用于：流程环节顺序/名称、各环节负责角色、可见字段、人员-角色分配、超时与升级规则。<br>当前为第一阶段（最小雏形），以上配置以只读方式展示；<b>第二阶段</b>将支持管理员在线编辑并即时生效。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== 视图：账号信息 ========== -->
+      <div id="view-account" style="display:none;">
+        <div class="panel">
+          <div class="panel-head"><h2>账号信息</h2></div>
+          <div class="panel-body">
+            <div class="account-card">
+              <div class="avatar-lg">张</div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:18px;font-weight:600;line-height:28px;">张工 <span class="badge active" id="accRoleBadge">销售</span></div>
+                <div class="hint" style="margin-top:4px;">业务流协作平台 · 演示账号</div>
+                <div class="acc-rows">
+                  <div class="acc-row"><span class="acc-k">当前角色</span><span id="accRole">销售</span></div>
+                  <div class="acc-row"><span class="acc-k">所属岗位</span><span>乙方业务团队</span></div>
+                  <div class="acc-row"><span class="acc-k">登录方式</span><span>演示模式（部署环境统一管理登录与角色映射）</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>关于登录与权限</h2></div>
+          <div class="panel-body">
+            <div class="hint" style="line-height:24px;">
+              本应用采用「页面按角色过滤视图」的方式实现不同岗位看到不同内容，用于体验与防误操作。<br>
+              系统级成员权限由<b>部署环境的登录与角色映射</b>承担（第二阶段独立部署时接入），字段级系统强制隔离不在本应用承诺范围内。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

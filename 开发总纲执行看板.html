@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>企业业务协作轻应用 · 开发总纲执行看板 v2</title>
+<style>
+  :root{
+    --brand:#0052D9;
+    --brand-light:#E3EDFF;
+    --success:#00A870;
+    --success-light:#E3F9EF;
+    --warning:#ED7B2F;
+    --warning-light:#FFF1E8;
+    --danger:#D54941;
+    --danger-light:#FDECEC;
+    --text:#1A1A1A;
+    --text-2:#555;
+    --text-3:#888;
+    --border:#DCDCDC;
+    --bg:#F5F7FA;
+    --card:#FFFFFF;
+    --radius:6px;
+    --gap:8px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;
+    font-size:14px;line-height:22px;color:var(--text);
+    background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+  }
+  .page{max-width:1080px;margin:0 auto;padding:24px 20px 80px;}
+
+  .topbar{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:16px;}
+  .topbar .kicker{font-size:12px;color:var(--brand);letter-spacing:1px;margin-bottom:6px;}
+  .topbar h1{font-size:20px;line-height:28px;font-weight:600;margin-bottom:8px;}
+  .topbar .sub{color:var(--text-2);font-size:14px;}
+
+  .progress-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:16px;}
+  .progress-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;}
+  .progress-head .now{font-size:16px;font-weight:600;}
+  .progress-head .pct{font-size:14px;color:var(--brand);font-weight:600;}
+  .bar{height:10px;background:#EDEFF2;border-radius:5px;overflow:hidden;}
+  .bar .fill{height:100%;background:var(--brand);border-radius:5px;transition:width .3s;}
+  .stage-chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+  .stage-chip{flex:1;min-width:120px;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;background:#FAFBFC;}
+  .stage-chip .s-name{font-size:13px;font-weight:600;margin-bottom:2px;}
+  .stage-chip .s-desc{font-size:12px;color:var(--text-3);}
+  .stage-chip.active{border-color:var(--brand);background:var(--brand-light);}
+  .stage-chip.done{border-color:var(--success);background:var(--success-light);}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;}
+  .card-head{padding:16px 24px;border-bottom:1px solid var(--border);}
+  .card-head h2{font-size:16px;font-weight:600;line-height:24px;}
+
+  .rule-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;padding:16px 24px;}
+  .rule{border:1px solid var(--border);border-radius:var(--radius);padding:14px;background:#FAFBFC;}
+  .rule .r-t{font-weight:600;color:var(--brand);margin-bottom:6px;font-size:14px;}
+  .rule .r-b{font-size:13px;color:var(--text-2);line-height:20px;}
+
+  /* 待确认事项 */
+  .qa-item{border-bottom:1px solid var(--border);padding:16px 24px;}
+  .qa-item:last-child{border-bottom:none;}
+  .qa-q{font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:flex-start;}
+  .tag{display:inline-block;font-size:12px;line-height:18px;padding:0 8px;border-radius:3px;font-weight:600;white-space:nowrap;flex-shrink:0;margin-top:2px;}
+  .tag-resolved{background:var(--success-light);color:var(--success);}
+  .tag-paused{background:#EDEFF2;color:var(--text-3);}
+  .tag-pending{background:var(--danger-light);color:var(--danger);}
+  .qa-a{color:var(--text-2);font-size:13px;line-height:20px;margin-bottom:6px;}
+  .qa-concl{background:#F7F9FC;border-left:3px solid var(--success);padding:10px 14px;font-size:13px;color:var(--text-2);border-radius:0 4px 4px 0;margin-top:6px;}
+  .qa-item.qa-pending .qa-concl{border-left-color:var(--danger);background:#FDF7F7;}
+  .qa-item.qa-paused{opacity:.62;}
+  .qa-concl b{color:var(--text);}
+
+  /* 工具链 */
+  .tool-table{width:100%;border-collapse:collapse;font-size:13px;margin:0;}
+  .tool-table th,.tool-table td{border:1px solid var(--border);padding:10px 14px;text-align:left;vertical-align:top;}
+  .tool-table th{background:#F7F9FC;font-weight:600;white-space:nowrap;}
+  .tool-table td:first-child{color:var(--brand);font-weight:600;white-space:nowrap;}
+
+  /* 步骤 */
+  .step{display:flex;gap:16px;padding:18px 24px;border-bottom:1px solid var(--border);cursor:pointer;}
+  .step:last-child{border-bottom:none;}
+  .step:hover{background:#F7F9FC;}
+  .step-num{flex-shrink:0;width:32px;height:32px;border-radius:50%;background:var(--brand-light);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;}
+  .step.done .step-num{background:var(--success-light);color:var(--success);}
+  .step.current .step-num{background:var(--brand);color:#fff;}
+  .step-main{flex:1;}
+  .step-title{font-size:15px;font-weight:600;line-height:22px;}
+  .step-out{font-size:13px;color:var(--text-3);margin-top:2px;}
+  .step-status{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;}
+  .st{font-size:12px;line-height:18px;padding:2px 10px;border-radius:12px;font-weight:600;}
+  .st.done{background:var(--success-light);color:var(--success);}
+  .st.current{background:var(--brand-light);color:var(--brand);}
+  .st.todo{background:#EDEFF2;color:var(--text-3);}
+  .step-detail{display:none;padding:0 24px 20px 72px;}
+  .step.open .step-detail{display:block;}
+  .step.open{border-bottom:2px solid var(--brand);}
+  .detail-block{margin-top:14px;}
+  .detail-block .db-t{font-size:13px;font-weight:600;color:var(--brand);margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+  .detail-block .db-t::before{content:"";width:4px;height:14px;background:var(--brand);border-radius:2px;display:inline-block;}
+  .detail-block ul{list-style:none;padding-left:10px;}
+  .detail-block li{position:relative;padding-left:16px;font-size:13px;color:var(--text-2);line-height:20px;margin-bottom:4px;}
+  .detail-block li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--brand);}
+  .detail-block .risk li::before{background:var(--warning);}
+  .checklist{list-style:none;padding-left:0;}
+  .checklist li{display:flex;align-items:flex-start;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;background:#FAFBFC;font-size:13px;color:var(--text);}
+  .checklist input[type=checkbox]{margin-top:4px;width:15px;height:15px;accent-color:var(--brand);cursor:pointer;}
+  .checklist li.done{background:var(--success-light);border-color:#BFE8D6;}
+  .checklist li.done .txt{text-decoration:line-through;color:var(--text-3);}
+
+  .footer-note{color:var(--text-3);font-size:12px;line-height:20px;padding:0 4px;}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;padding:14px 24px;background:#FAFBFC;border-top:1px solid var(--border);font-size:12px;color:var(--text-2);}
+  .legend span{display:flex;align-items:center;gap:6px;}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .dot.b{background:var(--brand);}.dot.g{background:var(--success);}.dot.gray{background:#B8BEC7;}.dot.o{background:var(--warning);}
+
+  @media(max-width:640px){
+    .page{padding:12px 10px 60px;}
+    .step-detail{padding:0 12px 16px 12px;}
+    .step{gap:10px;padding:14px 12px;}
+    .rule-grid{grid-template-columns:1fr;}
+    .tool-table th,.tool-table td{padding:8px;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="topbar">
+    <div class="kicker">内部需求说明 · 2026年12月</div>
+    <h1>企业业务协作轻应用 · 开发总纲执行看板（v2）</h1>
+    <div class="sub">基于 CSV + HTML 的轻量级业务协作应用 · 9 环节接力式流程（乙方内部岗位操作）· 三阶段 / 十步骤交付 · 目标：可独立部署、脱离 WorkBuddy 运行时</div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-head">
+      <div class="now">当前进度：<span style="color:var(--brand)">阶段一全部完成（步骤 0–4 已收尾）—— 下一步进入阶段二步骤 5（管理配置 + 升级/评审）</span></div>
+      <div class="pct" id="pct">0%</div>
+    </div>
+    <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
+    <div class="stage-chips">
+      <div class="stage-chip done">
+        <div class="s-name">前置 · 需求澄清</div>
+        <div class="s-desc">8 项全部确认</div>
+      </div>
+      <div class="stage-chip active">
+        <div class="s-name">阶段一 · 最小雏形</div>
+        <div class="s-desc">步骤 1–4 · 9 环节走通</div>
+      </div>
+      <div class="stage-chip">
+        <div class="s-name">阶段二 · 管理+独立部署</div>
+        <div class="s-desc">步骤 5–7 · 脱离 WorkBuddy</div>
+      </div>
+      <div class="stage-chip">
+        <div class="s-name">阶段三 · 分析+集成</div>
+        <div class="s-desc">步骤 8–10 · 看板/MCP/微信</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>四条不可妥协的技术约束（贯穿每一阶段）</h2></div>
+    <div class="rule-grid">
+      <div class="rule">
+        <div class="r-t">1 · CSV 写入纪律</div>
+        <div class="r-b">同一张 CSV 同一时刻只允许一个写入路径。主表只由「推进/升级/评审」写状态字段；环节日志只追加，不覆盖主表。</div>
+      </div>
+      <div class="rule">
+        <div class="r-t">2 · 提醒延迟边界</div>
+        <div class="r-b">页面内提醒靠轮询（≤60s）；跨人外部提醒靠定时任务+企微 bot（≥5min）。不做「提交即推送」的预期。</div>
+      </div>
+      <div class="rule">
+        <div class="r-t">3 · 权限现实边界</div>
+        <div class="r-b">HTML 按角色过滤字段和视图（体验/防误操作）；硬边界在部署环境登录。不做字段级系统强制隔离。</div>
+      </div>
+      <div class="rule">
+        <div class="r-t">4 · 运行时独立</div>
+        <div class="r-b">第二阶段末完成自有域名+自有存储独立部署。WorkBuddy 是开发工具，不是运行时依赖。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 待确认事项 -->
+  <div class="card">
+    <div class="card-head"><h2>待确认与疑问事项（已解决 7 / 8）</h2></div>
+    <div id="qa"></div>
+  </div>
+
+  <!-- 工具链 -->
+  <div class="card">
+    <div class="card-head"><h2>开发能力与工具链（用什么做、何时用）</h2></div>
+    <div style="padding:0;overflow-x:auto;">
+      <table class="tool-table">
+        <thead><tr><th>用途</th><th>用什么</th><th>使用阶段</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>CSV 表结构与样例数据</td><td>workbuddy-sheetagent 技能</td><td>步骤 1</td><td>生成 projects / stage_logs / role_stage_map 三张 CSV 的表头与样例</td></tr>
+          <tr><td>页面与逻辑开发</td><td>我直接写 HTML / JS</td><td>步骤 2 起</td><td>总纲逻辑已清晰，无需额外专家或框架</td></tr>
+          <tr><td>Word 导出（时间线流转记录）</td><td>workbuddy-docx 技能</td><td>步骤 6</td><td>按时间线生成单个项目完整流转 .docx</td></tr>
+          <tr><td>独立部署 / 在线托管</td><td>cloud-service / sites（WorkBuddy 托管，作无云主机的替代）</td><td>步骤 7（后期）</td><td>当前无云主机，先本地跑效果；部署时再选托管方案或购置云主机</td></tr>
+          <tr><td>企微告警推送</td><td>企业微信 bot</td><td>步骤 6（暂缓）</td><td>个人版 Work 8.0 已无法推送，可能需企业版 WorkBuddy；后续商议</td></tr>
+          <tr><td>外部数据导入/导出</td><td>MCP 连接器</td><td>步骤 9</td><td>第三阶段再定，不改变 CSV 写入纪律</td></tr>
+          <tr><td>专家</td><td>暂不需要</td><td>——</td><td>总纲由你定稿、逻辑完整，直接执行最快；后期若需产品/流程优化再议</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 开发流程 -->
+  <div class="card">
+    <div class="card-head"><h2>总体开发流程（前置 0 + 十步骤）</h2></div>
+    <div class="legend">
+      <span><i class="dot b"></i>进行中</span>
+      <span><i class="dot g"></i>已完成</span>
+      <span><i class="dot gray"></i>未开始</span>
+      <span><i class="dot o"></i>风险/注意</span>
+      <span style="margin-left:auto;color:var(--text-3)">点击步骤卡片展开详情；勾选验收项自动保存到浏览器</span>
+    </div>
+    <div id="steps"></div>
+  </div>
+
+  <div class="footer-note">
+    一句话总纲：<b>主表是「状态快照」，日志表是「事实源」，升级是旁路状态而非覆盖；</b>运行时在第二阶段末通过自有域名独立部署脱离 WorkBuddy，微信内访问与 MCP 在第三阶段补齐；五层架构每一阶段只做到「足够支撑下一阶段」的程度，不提前堆叠。<br><br>
+    执行铁律：不跳过数据契约和部署方案直接写页面；每完成一步，勾完该步「验收清单」再进下一步。<br>
+    当前状态：步骤 0 已基本完成，可直接进入步骤 1（数据契约 + 部署方案）。
+  </div>
+
+</div>
+
+<script>
+// ================= 数据 =================
+const QA = [
+  {state:"resolved", q:"A. 9 个环节各自的「负责角色」是谁？",
+   a:"客户尚未提供各环节角色，暂不臆想。",
+   concl:"<b>角色后置</b>：第一阶段先按「每个环节要做的事」确定功能，role_stage_map.csv 先留占位，角色明确后再赋予。"},
+  {state:"resolved", q:"B. 参与方与「方案确认」环节谁操作？",
+   a:"甲方=合作方(对方)，乙方=当前企业；9 个环节全部由乙方的相关岗位角色填写，甲方不进系统。",
+   concl:"<b>9 环节均为乙方内部岗位操作</b>，无外部登录问题；方案确认由乙方对应岗位完成。这是完整业务流程：乙方销售获甲方认可→拿下单子→组织内部各岗位完成交付→结算。"},
+  {state:"resolved", q:"C. 独立部署环境与 CSV 读写方式？",
+   a:"当前无云主机。",
+   concl:"<b>先本地 / WorkBuddy 环境跑通效果</b>，部署后期再定（届时可用 WorkBuddy 云服务托管，或自行购置云主机）。"},
+  {state:"paused", q:"D. 企业微信 bot 推送通道？",
+   a:"个人版 Work 8.0 已无法实现企微推送，可能调整为只有企业版 WorkBuddy 才能打通。",
+   concl:"<b>暂缓</b>：后续商议。步骤 6 的告警先降级为「页面内语义标签 + 导出告警清单」。"},
+  {state:"resolved", q:"E. 多项目并行时 CSV 并发写入风险？",
+   a:"澄清：风险不在「写同一行」，而在「同一个 CSV 文件被两个请求同时『读-改-写回』时互相覆盖」——CSV 是纯文本文件，没有数据库的行锁。",
+   concl:"<b>结论</b>：第一阶段串行演示无真实并发，可直接用文件读写先跑效果；第二阶段独立部署前再引入串行化写入（Node 服务统一读写），一把解决。"},
+  {state:"resolved", q:"F. 第一阶段如何识别「当前操作者是谁」？",
+   a:"角色虽后置，但页面仍需知道当前操作者身份以做字段过滤和回显。",
+   concl:"<b>顶栏「角色切换下拉」</b>（仅演示、非安全）；流程由「销售」开启（销售从甲方获需求→组织乙方团队完成方案与交付→结算）。"},
+  {state:"resolved", q:"G. 各环节要填什么字段？",
+   a:"需求文档只给了「环节职责」（做什么），未定义「表单字段」（填什么）。",
+   concl:"<b>先用通用字段</b>：环节输出描述 + 备注 + 完成时间 + 操作人；功能跑通后再补各环节专属字段。"},
+  {state:"resolved", q:"H. CSV 如何从 WorkBuddy 迁到自有存储？",
+   a:"总纲步骤 7 已明确「将 HTML 源码和 CSV 迁移到自有存储，不再通过 WorkBuddy 资料库」。",
+   concl:"<b>手动拷贝即可</b>，数据量小，不写迁移脚本。"},
+];
+
+const STEPS = [
+  {id:0, phase:"前置", name:"需求澄清与待确认事项", out:"产出：待确认清单（A–H）",
+   status:"done",
+   what:["回答 A–H 八个待确认事项，重点已解决：角色后置、乙方岗位操作、先本地跑、并发机制澄清、通用字段。","仅剩 F（身份识别方式）待确认，可并行进入步骤 1。"],
+   done:["客户需求文档已读取、9 环节已梳理","应用总纲 v2 已定稿"],
+   todo:["F 身份识别方式确认（建议：角色切换下拉）"],
+   risk:["E 并发：第二阶段独立部署前必须引入串行化写入，否则多人真实使用时日志会丢。","D 企微：个人版不可用，告警先降级。"],
+   test:["无需测试，纯需求确认。"],
+   checklist:["A 角色后置、先定功能","B 9 环节由乙方岗位操作","C 先本地跑、部署后期定","D 企微推送暂缓","E 并发机制已澄清","F 身份识别方式已定","G 通用字段起步","H 手动拷贝迁移"]},
+
+  {id:1, phase:"阶段一", name:"数据契约 + 部署方案并行确定", out:"数据契约_v1.md + 部署方案_v1.md",
+   status:"current",
+   what:["定义 projects.csv / stage_logs.csv / role_stage_map.csv 的字段字典、写入方、写入时机。","确定第二阶段独立部署目标环境与 CSV 读写机制（本阶段暂不开发部署，但先写方案）。"],
+   done:["数据契约_v1.md 已产出（待审核）","部署方案_v1.md 已产出（待审核）"],
+   todo:["projects.csv 字段字典（主表核心字段）","stage_logs.csv 字段字典（含 return/escalate/approve 预留位）","role_stage_map.csv 字段字典（角色后置，先留占位）","部署方案_v1.md（先本地，标注后期托管选项）"],
+   risk:["主表不存环节填写内容，只存状态快照——字段别设计错。","日志表本阶段只用 complete，但字段必须预留 return/escalate/approve 的写入位。","角色后置：role_stage_map 先留「环节→功能」占位，角色字段允许为空。"],
+   test:["把字段字典读给张博士确认；对照总纲「主表核心字段」逐项核对。","部署方案写出后，问自己：若今天要部署，能否照着做？能，则成立。"],
+   checklist:["三张 CSV 字段字典完成并已确认","部署方案_v1.md 完成","确认主表只存状态、日志只追加的边界清晰"]},
+
+  {id:2, phase:"阶段一", name:"单环节闭环（项目工作台 v0）", out:"项目工作台 v0",
+   status:"done",
+   what:["只实现一个环节（从「销售获取甲方需求」起）：验证状态条、回显、表单提交、推进、日志追加、主表更新。","验证 CSV 写入纪律：日志只追加，主表只在推进时写。响应式基础样式。"],
+   done:["Node 服务 server.js（零依赖，串行+写锁）","三张 CSV 初始化（含 9 环节，环节1=销售）","单环节提交推进 + 状态条 + 日志时间线","写入纪律实测通过：主表只改状态、日志只追加、completed 边界正确","界面重构为完整应用（概览/工作台/待办/管理/账号五视图 + 环节5项内容 + tooltip）"],
+   todo:["环节1（销售获取甲方需求）的状态条 + 表单 + 提交推进","推进时追加日志 + 更新主表状态","响应式基础样式（桌面+手机）"],
+   risk:["千万别做多环节——这一步只为验证「写入纪律」这个地基。","第一阶段串行演示，直接用文件读写即可，暂不引入 Node 服务。"],
+   test:["提交推进后，打开 stage_logs.csv 看是否「只追加了一行」；打开 projects.csv 看是否「只更新了状态字段」。","连续推进两次，确认日志两条、状态只前进一次、无覆盖。"],
+   checklist:["状态条正确回显操作人/时间","推进动作追加日志且不覆盖旧日志","主表只更新状态字段","桌面+手机均能打开并提交"]},
+
+  {id:3, phase:"阶段一", name:"全流程贯通 + 角色视图", out:"9 环节可走通原型",
+   status:"done",
+   what:["扩展到全部 9 环节；我的待办按角色过滤；角色切换后可见字段变化。","通过「只有一个环节可编辑」的流程约束保证无并发写入。"],
+   done:["9 环节角色映射确定（环节3=设计主导+销售、环节4=销售主导+设计）","9 环节真实角色完整走通（销售→设计→采购→生产→配送→安装→财务，实测）","我的待办按角色过滤（支持多角色 `;` 分隔）","管理设置展示环节负责角色（多角色标注「主导」）","写入纪律复核：主表只存状态、日志 9 条只追加、operator 与角色一一对应"],
+   todo:["手机端真机响应式实测（转到步骤4验收一起做）","CSV 导出（步骤4）"],
+   risk:["「当前环节唯一」是并发约束的核心，别做成分支流程。","只支持线性 + 退回上一环节 + 升级旁路，复杂分支不做。"],
+   test:["用一个测试项目，依次切换角色走完 9 环节，每一步确认下一环节能看到上一步的操作人/时间/摘要。","手机浏览器打开待办和状态页，确认可查看。"],
+   checklist:["9 环节全流程走通（测试项目）✓","待办按角色过滤正确 ✓","字段按角色显示/隐藏（通用字段，暂无差异）","桌面+手机均可打开待办/状态（手机端待实测）","全程无两个会话同时写同一 CSV ✓"]},
+
+  {id:4, phase:"阶段一", name:"第一阶段收尾：导出与验收", out:"阶段一验收记录.md",
+   status:"done",
+   what:["CSV 导出可用；对照第一阶段验收锚点逐项确认；记录已知边界。","同时复核步骤 1 的部署方案是否仍成立，需调整则更新。"],
+   done:["浏览器端 CSV 导出（项目列表 + 单项目流转记录，带 BOM 防乱码）","阶段一验收记录.md（验收锚点逐项确认 + 三条边界）","部署方案_v1 复核：仍成立，数据层 3→4 张 CSV（新增 users.csv）","数据契约_v1 同步 users.csv 字段字典与写入纪律"],
+   todo:["手机端真机响应式实测（用户侧动作，进入第二阶段前完成）"],
+   risk:["导出用浏览器端生成，别假设服务端导出接口。","验收记录必须写清三条边界：权限页面级、提醒仅页面内、依赖 WorkBuddy 协作环境运行。"],
+   test:["点击导出，用 Excel 打开 CSV 核对字段与数据一致。","对照阶段一验收锚点逐条打勾。"],
+   checklist:["CSV 导出可用且数据正确 ✓","阶段一验收记录.md 完成 ✓","部署方案已复核（仍成立，无需调整）✓"]},
+
+  {id:5, phase:"阶段二", name:"管理配置 + 升级/评审", out:"管理页 + 升级动作可运行",
+   status:"todo",
+   what:["管理员配置界面（流程/角色映射/可见字段/人员-角色）；升级/评审动作的日志追加与主表状态变化；退回计数。"],
+   done:[],
+   todo:["流程配置（环节顺序/名称/默认角色/expected_hours/升级目标角色）","角色-环节映射 + 可见字段 + 人员-角色分配","升级动作(escalate)+评审(approve/return)+退回计数(return_count)"],
+   risk:["配置全写配置型 CSV，配置与代码分离——别把配置硬编码进页面。","升级是「旁路状态」不是覆盖原流程，return 后要能回到原环节继续。","定时任务要检测 return_count≥2 或等待时长>expected_hours×2。"],
+   test:["管理员改某环节负责角色→刷新后立即生效。","当前角色提交升级→status=escalated、escalated_to=目标角色、追加 escalate 日志。","目标角色 approve→回到原流程；return→退回原角色且 return_count+1。"],
+   checklist:["管理员改配置后立即生效","升级产生正确日志+主表状态","评审 approve/return 正确且退回计数生效","配置与代码分离"]},
+
+  {id:6, phase:"阶段二", name:"提醒告警 + 导出增强", out:"定时任务 + Excel/Word 导出",
+   status:"todo",
+   what:["定时任务超时检测 + 告警；页面内超时视觉态；Excel/Word 导出；告警配置说明。企微 bot 暂缓，先降级为页面内+导出清单。"],
+   done:[],
+   todo:["定时任务（10–15min 周期）超时/异常检测","告警推送（企微 bot 暂缓，先页面内标签+导出清单）","页面内超时橙色/红色语义标签","Excel(.xlsx) + Word(.docx) 导出"],
+   risk:["告警只含需要行动的信息；不用动画闪烁。","Word/复杂 Excel 用 WorkBuddy 文件能力，别假设服务端导出。","企微 bot 个人版不可用，待企业版打通后再补推送通道。"],
+   test:["人为制造超时→定时任务 15 分钟内检出（当前先看页面内标签+清单）。","导出 Excel 打开核对；Word 按时间线核对单项目完整流转记录；文件名含项目 ID+时间戳。"],
+   checklist:["超时被定时任务 15 分钟内检出","页面内超时标签正确(橙/红)","Excel/Word 导出可用且命名含 ID+时间戳","告警配置说明文档完成"]},
+
+  {id:7, phase:"阶段二", name:"独立部署（第二阶段核心）", out:"自有域名可运行应用 + 独立部署验收记录.md",
+   status:"todo",
+   what:["HTML+CSV 迁到自有环境，配域名和 HTTPS。","在自有域名下重跑 9 环节走通、升级/评审、导出、告警，确认不依赖 WorkBuddy 运行时。当前无云主机，届时选托管方案或购置云主机。"],
+   done:[],
+   todo:["迁移 HTML 源码 + CSV 到自有存储","配置自有域名 + HTTPS","定时任务改由自有环境 cron/等效机制承担","自有域名下完整走通 9 环节+升级评审+导出+告警"],
+   risk:["验收必须来自独立部署环境，不能只来自 WorkBuddy 协作环境。","微信内打开放第三阶段，但域名和 HTTPS 现在必须就绪。","部署前必须已引入串行化写入（见 E 项），否则多人真实使用会丢日志。"],
+   test:["自有域名下，电脑浏览器+手机浏览器(非微信)完成待办查看、工作台操作、导出。","确认数据读写指向自有存储 CSV，不再走 WorkBuddy 资料库。","记录：域名、部署路径、CSV 路径、定时任务运行方式、更新静态文件步骤。"],
+   checklist:["自有域名可访问且 HTTPS 就绪","独立环境完成一次 9 环节走通","数据存在自有 CSV(非 WorkBuddy 资料库)","独立部署验收记录.md 完成"]},
+
+  {id:8, phase:"阶段三", name:"分析看板", out:"分析页 + 分析口径说明.md",
+   status:"todo",
+   what:["基于 stage_logs.csv 聚合（分析从日志派生，不另立事实源）。环节/客户项目/角色三维统计 + 简洁条形图 + 时间筛选。"],
+   done:[],
+   todo:["环节维度(平均/P90耗时、超时率、退回率、升级率)","客户/项目维度(项目数、平均流转周期、异常次数)","角色维度(平均响应时长、超时次数,注明不作绩效排名)","表格+条形图+时间范围筛选"],
+   risk:["每个指标必须注明数据来源列+计算公式，先用真实数据核对再展示。","角色维度必须注明「用于负载观察，不用于个人绩效排名」。","不引入复杂 BI 组件，用原生图表或轻量库。"],
+   test:["看板的 3 个环节统计值与手工计算日志结果一致。","切换时间范围，数据正确变化。"],
+   checklist:["3 个环节统计与手工计算一致","每个指标注明来源列+公式","角色维度已标注非绩效用途","时间范围筛选可用"]},
+
+  {id:9, phase:"阶段三", name:"MCP 通路 + 微信访问", out:"MCP接入记录.md + 微信内访问验证记录",
+   status:"todo",
+   what:["导入方向至少一条 MCP 通路（客户信息等结构化数据）。导出方向按 API 有无分别处理。微信内打开待办页验证。"],
+   done:[],
+   todo:["至少一条 MCP 导入通路跑通","导出方向：有API配MCP连接器；无API做批量归档包(ZIP)","微信内置浏览器打开待办页(自有域名+HTTPS)"],
+   risk:["MCP 是「调用外部 API 的通道」，不是自动同步引擎。","无 API 系统明确标注「批量归档，不是实时同步」。","微信访问必须走自有域名，不能用 WorkBuddy 托管链接。","若外部凭证未就绪，用公开数据源验证通路并标注「待凭证就绪后替换」。"],
+   test:["MCP 导入通路在至少一个外部数据源跑通。","批量归档包可解压、命名可追溯。","自有域名下微信内打开待办页成功。","如需 OAuth 单独处理。"],
+   checklist:["MCP 导入通路至少一条跑通","批量归档包可解压且命名可追溯","微信内(自有域名)打开待办页成功","MCP接入记录.md + 微信验证记录完成"]},
+
+  {id:10, phase:"阶段三", name:"运营手册与最终验收", out:"完整应用 + 运营手册.md",
+   status:"todo",
+   what:["确认「记录→分析→调整配置→再记录」闭环可操作；运营手册覆盖独立部署后全部日常运维；版本管理就位。"],
+   done:[],
+   todo:["运营手册.md(CSV备份流程/定时任务巡检/MCP凭证轮换/分析口径变更/权限边界/部署更新)","版本管理(HTML变更前快照/tag，配置CSV变更可追溯)","最终交付：自有域名独立应用 + 管理员可独立运营的文档"],
+   risk:["运营手册要覆盖「独立部署后」的日常运维，管理员能独立执行、不需要 WorkBuddy。","版本管理别只记代码，配置型 CSV 的变更也要可追溯。"],
+   test:["请一位非开发同事按运营手册独立完成一次备份+一次巡检+一次部署更新。","确认最终交付物在自有域名下独立运行。"],
+   checklist:["运营手册覆盖独立部署后的日常运维","版本管理机制就位","最终交付物(应用+文档)完整","管理员可独立运营"]},
+];
+
+// ================= 渲染 =================
+const KEY = "flow_v3_state";
+
+function loadState(){
+  try{ const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : {}; }
+  catch(e){ return {}; }
+}
+function saveState(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){} }
+
+let state = loadState();
+if(!state.checklist) state.checklist = {};
+// 预置已完成项（幂等：仅当该项尚未被记录时才置 true）
+["0_0","0_1","0_2","0_3","0_4","0_5","0_6","0_7","2_0","2_1","2_2"].forEach(k=>{
+  if(!(k in state.checklist)) state.checklist[k] = true;
+});
+saveState(state);
+
+function renderQA(){
+  const el = document.getElementById("qa");
+  el.innerHTML = QA.map((item)=>{
+    return `<div class="qa-item qa-${item.state}">
+      <div class="qa-q"><span class="tag tag-${item.state}">${item.state==="resolved"?"已确认":item.state==="paused"?"暂缓":"待确认"}</span>
+        <span>${item.q}</span></div>
+      <div class="qa-a">${item.a}</div>
+      <div class="qa-concl">${item.concl}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderSteps(){
+  const el = document.getElementById("steps");
+  el.innerHTML = STEPS.map(s=>{
+    const isDone = s.status==="done";
+    const isCur = s.status==="current";
+    const st = isDone?'<span class="st done">已完成</span>':isCur?'<span class="st current">进行中</span>':'<span class="st todo">未开始</span>';
+    const cls = "step" + (s.id===0?" open":"") + (isDone?" done":"") + (isCur?" current":"");
+    const items = s.checklist.map((c,ci)=>{
+      const k = s.id+"_"+ci;
+      const ok = !!state.checklist[k];
+      return `<li class="${ok?'done':''}"><input type="checkbox" data-ck="${k}" ${ok?'checked':''}><span class="txt">${c}</span></li>`;
+    }).join("");
+    const doneList = s.done && s.done.length ? `<div class="detail-block"><div class="db-t">已完成</div><ul>${s.done.map(d=>`<li>${d}</li>`).join("")}</ul></div>`:"";
+    const todoList = s.todo && s.todo.length ? `<div class="detail-block"><div class="db-t">要做</div><ul>${s.todo.map(d=>`<li>${d}</li>`).join("")}</ul></div>`:"";
+    const riskList = s.risk && s.risk.length ? `<div class="detail-block"><div class="db-t">风险 / 注意</div><ul class="risk">${s.risk.map(d=>`<li>${d}</li>`).join("")}</ul></div>`:"";
+    const testList = s.test && s.test.length ? `<div class="detail-block"><div class="db-t">怎么测试</div><ul>${s.test.map(d=>`<li>${d}</li>`).join("")}</ul></div>`:"";
+    return `<div class="${cls}" data-step="${s.id}">
+      <div class="step-num">${s.id}</div>
+      <div class="step-main">
+        <div class="step-title">${s.name} <span style="font-weight:400;color:var(--text-3);font-size:13px;">· ${s.phase}</span></div>
+        <div class="step-out">${s.out}</div>
+        <div class="step-status">${st}</div>
+      </div>
+      <div class="step-detail">
+        <div class="detail-block"><div class="db-t">这一步做什么</div><ul>${s.what.map(d=>`<li>${d}</li>`).join("")}</ul></div>
+        ${doneList}${todoList}${riskList}${testList}
+        <div class="detail-block"><div class="db-t">验收清单（逐项打勾后再进下一步）</div><ul class="checklist">${items}</ul></div>
+      </div>
+    </div>`;
+  }).join("");
+
+  el.querySelectorAll(".step").forEach(stepEl=>{
+    stepEl.addEventListener("click",e=>{
+      if(e.target.tagName==="INPUT") return;
+      stepEl.classList.toggle("open");
+    });
+  });
+  el.querySelectorAll("input[data-ck]").forEach(cb=>{
+    cb.addEventListener("change",e=>{
+      const k = e.target.dataset.ck;
+      state.checklist[k]=e.target.checked;
+      saveState(state);
+      renderSteps();
+      updateProgress();
+    });
+  });
+}
+
+function updateProgress(){
+  const total = STEPS.reduce((a,s)=>a+s.checklist.length,0);
+  const done = Object.values(state.checklist).filter(Boolean).length;
+  const pct = total? Math.round(done/total*100):0;
+  document.getElementById("pct").textContent = pct+"%";
+  document.getElementById("fill").style.width = pct+"%";
+}
+
+renderQA();
+renderSteps();
+updateProgress();
+</script>
+</body>
+</html>

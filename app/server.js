@@ -1,0 +1,336 @@
+/**
+ * 企业业务协作轻应用 —— 零依赖 Node 服务
+ * 职责：托管静态页面 + 提供 CSV 读写 API
+ * 写入纪律：单进程串行 + 同步写，天然保证「同一张 CSV 同一时刻只有一个写入路径」
+ * 运行：node server.js   然后浏览器访问 http://localhost:3000
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = __dirname;                                // app/
+const DATA_DIR = path.join(__dirname, '..', 'data');   // ../data/
+const PORT = process.env.PORT || 3000;
+
+const T_PROJECTS = 'projects.csv';
+const T_LOGS = 'stage_logs.csv';
+const T_STAGES = 'role_stage_map.csv';
+const T_USERS = 'users.csv';
+
+/* ================= CSV 工具（RFC4180 简化版） ================= */
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n') { row.push(field); field = ''; if (row.some(x => x !== '')) rows.push(row); row = []; }
+    else if (c === '\r') { /* skip */ }
+    else field += c;
+  }
+  if (field !== '' || row.length > 0) { row.push(field); if (row.some(x => x !== '')) rows.push(row); }
+  return rows;
+}
+
+function toCSV(rows) {
+  return rows.map(r => r.map(f => {
+    const s = String(f == null ? '' : f);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(',')).join('\r\n') + '\r\n';
+}
+
+function readTable(name) {
+  const text = fs.readFileSync(path.join(DATA_DIR, name), 'utf8');
+  const raw = parseCSV(text);
+  const header = raw[0] || [];
+  const rows = raw.slice(1).map(r => {
+    const o = {};
+    header.forEach((h, i) => { o[h] = r[i] == null ? '' : r[i]; });
+    return o;
+  });
+  return { header, rows };
+}
+
+function writeTable(name, table) {
+  const rows = [table.header, ...table.rows.map(r => table.header.map(h => r[h] == null ? '' : r[h]))];
+  fs.writeFileSync(path.join(DATA_DIR, name), toCSV(rows), 'utf8');
+}
+
+/* ================= 工具 ================= */
+function nowStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/* ================= 初始化（幂等） ================= */
+function initData() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+  const stageDefs = [
+    ['1', '客户需求获取', '销售'],
+    ['2', '现场需求对接与方案设计', '设计'],
+    ['3', '方案确认', '设计;销售'],
+    ['4', '签订合同', '销售;设计'],
+    ['5', '物料采购', '采购'],
+    ['6', '组织生产', '生产'],
+    ['7', '安排配送', '配送'],
+    ['8', '安装调试', '安装'],
+    ['9', '结算', '财务'],
+  ];
+  if (!fs.existsSync(path.join(DATA_DIR, T_STAGES))) {
+    writeTable(T_STAGES, {
+      header: ['stage_no', 'stage_name', 'role', 'expected_hours', 'escalate_to'],
+      rows: stageDefs.map(s => ({ stage_no: s[0], stage_name: s[1], role: s[2], expected_hours: '', escalate_to: '' }))
+    });
+  }
+  if (!fs.existsSync(path.join(DATA_DIR, T_PROJECTS))) {
+    writeTable(T_PROJECTS, {
+      header: ['project_id', 'project_name', 'customer_name', 'current_stage', 'current_stage_name', 'status', 'escalated_to', 'return_count', 'stage_started_at', 'created_at', 'updated_at', 'completed_at'],
+      rows: []
+    });
+  }
+  if (!fs.existsSync(path.join(DATA_DIR, T_LOGS))) {
+    writeTable(T_LOGS, {
+      header: ['log_id', 'project_id', 'stage_no', 'stage_name', 'action_type', 'operator', 'output', 'document', 'deliverable', 'conclusion', 'remark', 'attachment', 'acted_at'],
+      rows: []
+    });
+  }
+  if (!fs.existsSync(path.join(DATA_DIR, T_USERS))) {
+    writeTable(T_USERS, {
+      header: ['user_id', 'user_name', 'role', 'created_at'],
+      rows: [
+        { user_id: 'U001', user_name: '张工', role: '销售', created_at: nowStr() }
+      ]
+    });
+  }
+}
+
+/* ================= 业务 ================= */
+function genProjectId() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  const prefix = `PRJ-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-`;
+  const t = readTable(T_PROJECTS);
+  const count = t.rows.filter(r => String(r.project_id).startsWith(prefix)).length;
+  return prefix + String(count + 1).padStart(3, '0');
+}
+
+function genLogId(rows) { return 'L' + String(rows.length + 1).padStart(4, '0'); }
+
+function getStages() { return readTable(T_STAGES).rows; }
+function listProjects() { return readTable(T_PROJECTS).rows; }
+
+/* ---------- 用户与角色 ---------- */
+function listUsers() { return readTable(T_USERS).rows; }
+function genUserId(rows) { return 'U' + String(rows.length + 1).padStart(3, '0'); }
+
+function addUser(body) {
+  const user_name = String(body.user_name || '').trim();
+  const role = String(body.role || '').trim();
+  if (!user_name) throw new Error('缺少用户姓名');
+  if (!role) throw new Error('缺少角色');
+  const t = readTable(T_USERS);
+  if (t.rows.some(r => r.user_name === user_name)) throw new Error('用户已存在：' + user_name);
+  const row = { user_id: genUserId(t.rows), user_name, role, created_at: nowStr() };
+  t.rows.push(row);
+  writeTable(T_USERS, t);
+  return row;
+}
+
+function updateUserRole(body) {
+  const user_id = String(body.user_id || '');
+  const role = String(body.role || '').trim();
+  if (!role) throw new Error('缺少角色');
+  const t = readTable(T_USERS);
+  const u = t.rows.find(r => r.user_id === user_id);
+  if (!u) throw new Error('用户不存在：' + user_id);
+  u.role = role;
+  writeTable(T_USERS, t);
+  return u;
+}
+
+function deleteUser(body) {
+  const user_id = String(body.user_id || '');
+  const t = readTable(T_USERS);
+  const idx = t.rows.findIndex(r => r.user_id === user_id);
+  if (idx < 0) throw new Error('用户不存在：' + user_id);
+  t.rows.splice(idx, 1);
+  writeTable(T_USERS, t);
+  return true;
+}
+
+function getProjectLogs(projectId) {
+  return readTable(T_LOGS).rows.filter(r => r.project_id === projectId);
+}
+
+function createProject(body) {
+  const project_name = String(body.project_name || '').trim();
+  if (!project_name) throw new Error('缺少项目名称');
+  const stages = getStages();
+  const now = nowStr();
+  const row = {
+    project_id: genProjectId(),
+    project_name,
+    customer_name: String(body.customer_name || '').trim(),
+    current_stage: '1',
+    current_stage_name: stages[0] ? stages[0].stage_name : '',
+    status: 'active',
+    escalated_to: '',
+    return_count: '0',
+    stage_started_at: now,
+    created_at: now,
+    updated_at: now,
+    completed_at: '',
+  };
+  const t = readTable(T_PROJECTS);
+  t.rows.push(row);
+  writeTable(T_PROJECTS, t);
+  return row;
+}
+
+function advance(body) {
+  const project_id = String(body.project_id || '');
+  const operator = String(body.operator || '');
+  const output = String(body.output || '');
+
+  const pt = readTable(T_PROJECTS);
+  const idx = pt.rows.findIndex(r => r.project_id === project_id);
+  if (idx < 0) throw new Error('项目不存在：' + project_id);
+  const p = pt.rows[idx];
+  if (p.status === 'completed') throw new Error('项目已完成，无法推进');
+
+  const stages = getStages();
+  const cur = Number(p.current_stage);
+  const curStage = stages.find(s => Number(s.stage_no) === cur);
+  if (!curStage) throw new Error('当前环节配置缺失：' + cur);
+
+  // 1) 追加日志（只追加，不修改旧行）
+  const lt = readTable(T_LOGS);
+  lt.rows.push({
+    log_id: genLogId(lt.rows),
+    project_id,
+    stage_no: String(cur),
+    stage_name: curStage.stage_name,
+    action_type: 'complete',
+    operator,
+    output,
+    document: String(body.document || ''),
+    deliverable: String(body.deliverable || ''),
+    conclusion: String(body.conclusion || ''),
+    remark: String(body.remark || ''),
+    attachment: String(body.attachment || ''),
+    acted_at: nowStr(),
+  });
+  writeTable(T_LOGS, lt);
+
+  // 2) 更新主表状态（只改状态字段，不写 output）
+  const next = cur + 1;
+  const nextStage = stages.find(s => Number(s.stage_no) === next);
+  const now = nowStr();
+  if (nextStage) {
+    p.current_stage = String(next);
+    p.current_stage_name = nextStage.stage_name;
+    p.status = 'active';
+    p.stage_started_at = now;
+  } else {
+    // 最后一步完成：current_stage 停在最后环节，status 标记完成
+    p.status = 'completed';
+    p.completed_at = now;
+  }
+  p.updated_at = now;
+  writeTable(T_PROJECTS, pt);
+
+  return { project: p, log_id: lt.rows[lt.rows.length - 1].log_id };
+}
+
+/* ================= HTTP ================= */
+function sendJSON(res, code, data) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(data));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', c => { data += c; });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(new Error('请求体 JSON 解析失败')); } });
+    req.on('error', reject);
+  });
+}
+
+async function handleApi(req, res, pathname) {
+  if (req.method === 'GET' && pathname === '/api/stages') {
+    return sendJSON(res, 200, { ok: true, data: getStages() });
+  }
+  if (req.method === 'GET' && pathname === '/api/projects') {
+    return sendJSON(res, 200, { ok: true, data: listProjects() });
+  }
+  if (req.method === 'GET' && pathname.startsWith('/api/projects/')) {
+    const id = decodeURIComponent(pathname.slice('/api/projects/'.length));
+    const pt = readTable(T_PROJECTS);
+    const p = pt.rows.find(r => r.project_id === id);
+    if (!p) return sendJSON(res, 404, { ok: false, error: '项目不存在' });
+    return sendJSON(res, 200, { ok: true, data: { project: p, logs: getProjectLogs(id), stages: getStages() } });
+  }
+  if (req.method === 'POST' && pathname === '/api/projects') {
+    const row = createProject(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: row });
+  }
+  if (req.method === 'POST' && pathname === '/api/advance') {
+    const result = advance(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: result });
+  }
+  if (req.method === 'GET' && pathname === '/api/users') {
+    return sendJSON(res, 200, { ok: true, data: listUsers() });
+  }
+  if (req.method === 'POST' && pathname === '/api/users') {
+    const row = addUser(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: row });
+  }
+  if (req.method === 'POST' && pathname === '/api/users/update') {
+    const row = updateUserRole(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: row });
+  }
+  if (req.method === 'POST' && pathname === '/api/users/delete') {
+    await deleteUser(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: true });
+  }
+  return sendJSON(res, 404, { ok: false, error: '接口不存在：' + pathname });
+}
+
+function serveStatic(res, pathname) {
+  const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const full = path.join(ROOT, rel);
+  if (!full.startsWith(ROOT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('404 Not Found');
+  }
+  const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml' }[path.extname(full)] || 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' });
+  res.end(fs.readFileSync(full));
+}
+
+initData();
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const pathname = new URL(req.url, 'http://localhost').pathname;
+    if (pathname.startsWith('/api/')) await handleApi(req, res, pathname);
+    else serveStatic(res, pathname);
+  } catch (e) {
+    sendJSON(res, 500, { ok: false, error: String(e && e.message || e) });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log('业务协作轻应用已启动：http://localhost:' + PORT);
+});

@@ -1,0 +1,10 @@
+# 依赖与临时文件
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 备份与中间产物（版本快照另存，不进 git）
+versions/
+*.bak
