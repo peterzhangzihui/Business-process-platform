@@ -8,3 +8,6 @@ desktop.ini
 # 备份与中间产物（版本快照另存，不进 git）
 versions/
 *.bak
+
+# WorkBuddy 工作区文件（含项目记忆等内部信息，不进公开仓库）
+.workbuddy/
