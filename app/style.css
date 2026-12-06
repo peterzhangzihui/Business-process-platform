@@ -43,7 +43,10 @@ body{
 .nav-icon{width:20px;height:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;}
 .nav-item .nav-badge{margin-left:auto;font-size:11px;background:rgba(255,255,255,.15);color:#fff;padding:0 7px;border-radius:9px;line-height:18px;}
 
-.sidebar-user{padding:14px 16px;border-top:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:10px;}
+.sidebar-user{padding:14px 16px;border-top:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:10px;cursor:pointer;transition:.15s;}
+.sidebar-user:hover{background:rgba(255,255,255,.06);}
+.sidebar-user .u-arrow{color:var(--sidebar-text);font-size:18px;line-height:1;flex-shrink:0;margin-left:auto;}
+.sidebar-user:hover .u-arrow{color:#fff;}
 .avatar{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;}
 .sidebar-user .u-info{min-width:0;flex:1;}
 .sidebar-user .u-name{color:#fff;font-size:13px;font-weight:600;line-height:18px;}

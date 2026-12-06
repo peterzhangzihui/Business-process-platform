@@ -51,10 +51,11 @@ function applyVersion(v) {
   renderExportSelect();
   refreshVersionSelect();
   // 低版本不含的视图，若正在看则退回概览
-  if ((v === 'v1' && (currentView === 'admin' || currentView === 'analytics')) ||
-      (v === 'v2' && currentView === 'analytics')) {
+  if (v === 'v1' && (currentView === 'admin' || currentView === 'analytics')) {
     switchView('overview');
   }
+  // 管理设置页内的分析看板随版本联动（升到 v3 时补拉数据）
+  if (currentView === 'admin') renderAnalyticsIfVisible();
   // 顶栏版本徽标
   $('versionBadge').textContent = VERSIONS[v].badge;
 }
@@ -183,7 +184,7 @@ async function loadUsers() { users = await api('/api/users'); }
 function switchView(view) {
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === view));
-  ['overview', 'workbench', 'todo', 'admin', 'analytics', 'account'].forEach(v => {
+  ['overview', 'workbench', 'todo', 'admin', 'account'].forEach(v => {
     $('view-' + v).style.display = v === view ? '' : 'none';
   });
   $('pageTitle').textContent = VIEW_TITLES[view];
@@ -191,8 +192,12 @@ function switchView(view) {
   if (view === 'overview') { renderFlow(); renderAlerts(); }
   if (view === 'workbench') { renderWorkbench(); if (currentProjectId) openProject(currentProjectId); }
   if (view === 'todo') renderTodo();
-  if (view === 'analytics') renderAnalytics();
-  if (view === 'admin') enterAdminView();
+  if (view === 'admin') { enterAdminView(); renderAnalyticsIfVisible(); }
+}
+
+// 分析看板在管理设置页内（v3 门控，无需口令）；仅 v3 时拉取数据
+function renderAnalyticsIfVisible() {
+  if (V_ORDER.indexOf(currentVersion) >= V_ORDER.indexOf('v3')) renderAnalytics();
 }
 
 /* ---------- 管理员身份门 ---------- */
@@ -273,6 +278,9 @@ async function renderVersionControl() {
 }
 
 document.querySelectorAll('.nav-item').forEach(a => a.addEventListener('click', () => switchView(a.dataset.view)));
+// 账号信息入口：左下角用户卡 / 顶栏头像
+$('sidebarUser').addEventListener('click', () => switchView('account'));
+document.querySelector('.tb-avatar').addEventListener('click', () => switchView('account'));
 
 /* ================= 概览 ================= */
 function renderFlow() {
