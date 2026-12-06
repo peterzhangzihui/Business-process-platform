@@ -25,7 +25,7 @@ MCP 是「调用外部工具/API 的通道」，**不是自动同步引擎**。�
 
 ### 1. import_projects（导入）
 - 输入：`{ projects: [{ project_name*, customer_name*, current_stage?, status? }] }`（* 必填）
-- 行为：生成 `PRJ-YYYYMMDD-NNN` 项目 ID；环节名按 `role_stage_map.csv` 映射；**同名同客户幂等跳过**；非法环节号报错
+- 行为：生成 `PRJ-YYYYMMDD-NNN` 项目 ID；环节名按 `role_stage_map.csv` 映射；**同名同客户幂等跳过**（通俗说法：同一项目重复导入不会产生重复记录，第二次自动跳过、已有数据不覆盖不动）；非法环节号报错
 - 写入：`data/projects.csv`（字段与数据契约_v1.md 一致）
 
 ### 2. query_data（导出·只读）

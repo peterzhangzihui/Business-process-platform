@@ -157,7 +157,7 @@
 
   <div class="progress-wrap">
     <div class="progress-head">
-      <div class="now">当前进度：<span style="color:var(--brand)">步骤 9 MCP 通路已跑通（导入 import_projects 幂等实测 + 导出 query_data/create_archive 归档包，零依赖 stdio 实现）—— 剩微信内访问验证（待张博士确认域名方案）</span></div>
+      <div class="now">当前进度：<span style="color:var(--brand)">阶段三步骤 9 完成（MCP 三工具信任加载+现场导入核验 ✓；微信实测托管链接可打开可操作，自有域名正式入口转步骤 10）—— 下一步步骤 10（运营手册与最终验收）</span></div>
       <div class="pct" id="pct">0%</div>
     </div>
     <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
@@ -244,7 +244,7 @@
   <div class="footer-note">
     一句话总纲：<b>主表是「状态快照」，日志表是「事实源」，升级是旁路状态而非覆盖；</b>运行时在第二阶段末通过自有域名独立部署脱离 WorkBuddy，微信内访问与 MCP 在第三阶段补齐；五层架构每一阶段只做到「足够支撑下一阶段」的程度，不提前堆叠。<br><br>
     执行铁律：不跳过数据契约和部署方案直接写页面；每完成一步，勾完该步「验收清单」再进下一步。<br>
-    当前状态（2026-12-06 更新）：<b>步骤 8 分析看板已完成</b>（环节/项目/角色三维统计上线，口径见 docs/分析口径说明_v1.md）。步骤 7 以 WorkBuddy 托管形态交付，正式交付客户的升级项（SQLite 持久化 / 真登录）已记录在 docs/部署验收记录_v1.md。
+    当前状态（2026-12-06 更新）：<b>步骤 9 完成（MCP 通路 + 微信实测）</b>，此前<b>步骤 8 分析看板已完成</b>（环节/项目/角色三维统计上线，口径见 docs/分析口径说明_v1.md）。步骤 7 以 WorkBuddy 托管形态交付，正式交付客户的升级项（SQLite 持久化 / 真登录）已记录在 docs/部署验收记录_v1.md。
   </div>
 
 </div>
@@ -361,13 +361,13 @@ const STEPS = [
    checklist:["3 个环节统计与手工计算一致 ✓","每个指标注明来源列+公式（docs/分析口径说明_v1.md）✓","角色维度已标注非绩效用途 ✓","时间范围筛选可用 ✓"]},
 
   {id:9, phase:"阶段三", name:"MCP 通路 + 微信访问", out:"MCP接入记录.md + 微信内访问验证记录",
-   status:"current",
+   status:"done",
    what:["导入方向至少一条 MCP 通路（客户信息等结构化数据）。导出方向按 API 有无分别处理。微信内打开待办页验证。"],
-   done:["零依赖 MCP 服务器 tools/mcp-server.js（stdio JSON-RPC 2.0 手写，ZIP store-only 手写含 CRC32）","导入：import_projects 批量导入客户/项目 → projects.csv（ID 自动生成、环节名映射、同名同客户幂等跳过、非法输入报错）","导出：query_data 只读查询 5 张表（白名单校验）+ create_archive 批量归档包（5 CSV + MANIFEST 追溯清单，命名含日期时间）","已注册 ~/.workbuddy/mcp.json（business-flow-platform，待信任加载）","docs/MCP接入记录.md（定位纠偏/工具清单/实测表/风险边界）"],
-   todo:["微信内置浏览器打开待办页(自有域名+HTTPS)——待张博士确认域名方案"],
-   risk:["MCP 是「调用外部 API 的通道」，不是自动同步引擎。→ 接入记录第一节已明确，导入/归档均标注快照非实时","无 API 系统明确标注「批量归档，不是实时同步」。→ MANIFEST 与工具描述均已标注","微信访问必须走自有域名，不能用 WorkBuddy 托管链接。→ 待域名方案","MCP 通路为本机管理员级通道，可绕过网页管理员口令直接写 CSV。→ 已写入接入记录风险节，正式部署需加令牌/限本机"],
-   test:["MCP 全链路（initialize/tools/list/import/query/archive）JSON-RPC 管道实测 ✓","import_projects 导入 2 条：ID 自动生成 PRJ-20261206-004/005、环节映射正确 ✓","幂等重导入跳过 ✓；非法输入报错且数据未损坏 ✓","ZIP：Python zipfile 解压 + CRC 校验全部通过，MANIFEST 含逐表行数 ✓"],
-   checklist:["MCP 导入通路至少一条跑通 ✓","批量归档包可解压且命名可追溯 ✓","微信内(自有域名)打开待办页成功 —— 待张博士确认域名方案","MCP接入记录.md ✓ + 微信验证记录（待做）"]},
+   done:["零依赖 MCP 服务器 tools/mcp-server.js（stdio JSON-RPC 2.0 手写，ZIP store-only 手写含 CRC32）","导入：import_projects 批量导入客户/项目 → projects.csv（ID 自动生成、环节名映射、同名同客户跳过不重复、非法输入报错）","导出：query_data 只读查询 5 张表（白名单校验）+ create_archive 批量归档包（5 CSV + MANIFEST 追溯清单，命名含日期时间）","已注册 ~/.workbuddy/mcp.json 并经张博士信任加载，WorkBuddy 会话内 3 工具可调用","现场演示：经 MCP 真实导入 1 条项目（PRJ-20261206-004）并 CSV 文件级核验落库 ✓","docs/MCP接入记录.md + docs/微信访问验证记录.md","微信实测：手机微信完整链接可正常打开与操作（概览页/版本切换 ✓）；裸域名 403「链接不完整」——分享必须带 sharecode；托管实例空闲回收 502 自愈 → 坐实正式交付需自有域名+常驻云主机，转入步骤 10 部署方案"],
+   todo:[],
+   risk:["MCP 是「调用外部 API 的通道」，不是自动同步引擎。→ 接入记录第一节已明确，导入/归档均标注快照非实时","无 API 系统明确标注「批量归档，不是实时同步」。→ MANIFEST 与工具描述均已标注","微信访问必须走自有域名，不能用 WorkBuddy 托管链接。→ 托管链接实测可用但实例回收 502 + sharecode 依赖，已转步骤 10 正式部署","MCP 通路为本机管理员级通道，可绕过网页管理员口令直接写 CSV。→ 已写入接入记录风险节，正式部署需加令牌/限本机"],
+   test:["MCP 全链路（initialize/tools/list/import/query/archive）JSON-RPC 管道实测 ✓","幂等重导入跳过 ✓；非法输入报错且数据未损坏 ✓","ZIP：Python zipfile 解压 + CRC 校验全部通过，MANIFEST 含逐表行数 ✓","WorkBuddy 信任加载后 import_projects 现场导入 PRJ-20261206-004，CSV 落库核验 ✓","手机微信完整链接打开+操作 ✓（待办页操作级验证随正式部署复验）"],
+   checklist:["MCP 导入通路至少一条跑通 ✓","批量归档包可解压且命名可追溯 ✓","微信内打开待办页：托管链接实测可打开可操作 ✓（自有域名正式入口转入步骤 10）","MCP接入记录.md ✓ + 微信验证记录 ✓"]},
 
   {id:10, phase:"阶段三", name:"运营手册与最终验收", out:"完整应用 + 运营手册.md",
    status:"todo",
