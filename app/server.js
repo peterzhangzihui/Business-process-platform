@@ -129,6 +129,20 @@ function genLogId(rows) { return 'L' + String(rows.length + 1).padStart(4, '0');
 function getStages() { return readTable(T_STAGES).rows; }
 function listProjects() { return readTable(T_PROJECTS).rows; }
 
+/* ---------- 流程配置更新（管理设置，改后立即生效） ---------- */
+function updateStage(body) {
+  const stage_no = String(body.stage_no || '');
+  const t = readTable(T_STAGES);
+  const s = t.rows.find(r => r.stage_no === stage_no);
+  if (!s) throw new Error('环节不存在：' + stage_no);
+  if (body.stage_name !== undefined) s.stage_name = String(body.stage_name || '').trim();
+  if (body.role !== undefined) s.role = String(body.role || '').trim();
+  if (body.expected_hours !== undefined) s.expected_hours = String(body.expected_hours || '').trim();
+  if (body.escalate_to !== undefined) s.escalate_to = String(body.escalate_to || '').trim();
+  writeTable(T_STAGES, t);
+  return s;
+}
+
 /* ---------- 用户与角色 ---------- */
 function listUsers() { return readTable(T_USERS).rows; }
 function genUserId(rows) { return 'U' + String(rows.length + 1).padStart(3, '0'); }
@@ -252,6 +266,85 @@ function advance(body) {
   return { project: p, log_id: lt.rows[lt.rows.length - 1].log_id };
 }
 
+/* ---------- 升级 / 评审（手动触发） ---------- */
+function escalate(body) {
+  const project_id = String(body.project_id || '');
+  const operator = String(body.operator || '');
+  const pt = readTable(T_PROJECTS);
+  const idx = pt.rows.findIndex(r => r.project_id === project_id);
+  if (idx < 0) throw new Error('项目不存在：' + project_id);
+  const p = pt.rows[idx];
+  if (p.status !== 'active') throw new Error('仅进行中的项目可提交升级');
+
+  const stages = getStages();
+  const curStage = stages.find(s => Number(s.stage_no) === Number(p.current_stage));
+  const target = String(body.escalate_to || '').trim() || String(curStage ? curStage.escalate_to : '').trim();
+  if (!target) throw new Error('当前环节未配置升级目标角色，请先在管理设置里配置');
+
+  const lt = readTable(T_LOGS);
+  lt.rows.push({
+    log_id: genLogId(lt.rows),
+    project_id,
+    stage_no: p.current_stage,
+    stage_name: curStage ? curStage.stage_name : '',
+    action_type: 'escalate',
+    operator,
+    output: String(body.output || ''),
+    document: '', deliverable: '', conclusion: '',
+    remark: '升级至：' + target,
+    attachment: '',
+    acted_at: nowStr(),
+  });
+  writeTable(T_LOGS, lt);
+
+  const now = nowStr();
+  p.status = 'escalated';
+  p.escalated_to = target;
+  p.updated_at = now;
+  writeTable(T_PROJECTS, pt);
+
+  return { project: p };
+}
+
+function review(body) {
+  const project_id = String(body.project_id || '');
+  const operator = String(body.operator || '');
+  const action = body.action === 'return' ? 'return' : 'approve';
+  const pt = readTable(T_PROJECTS);
+  const idx = pt.rows.findIndex(r => r.project_id === project_id);
+  if (idx < 0) throw new Error('项目不存在：' + project_id);
+  const p = pt.rows[idx];
+  if (p.status !== 'escalated') throw new Error('仅已升级的项目可评审');
+
+  const stages = getStages();
+  const curStage = stages.find(s => Number(s.stage_no) === Number(p.current_stage));
+
+  const lt = readTable(T_LOGS);
+  lt.rows.push({
+    log_id: genLogId(lt.rows),
+    project_id,
+    stage_no: p.current_stage,
+    stage_name: curStage ? curStage.stage_name : '',
+    action_type: action,
+    operator,
+    output: String(body.output || ''),
+    document: '', deliverable: '', conclusion: '',
+    remark: action === 'return' ? '退回原环节' : '评审通过，继续流程',
+    attachment: '',
+    acted_at: nowStr(),
+  });
+  writeTable(T_LOGS, lt);
+
+  const now = nowStr();
+  p.status = 'active';
+  if (action === 'return') p.return_count = String(Number(p.return_count || 0) + 1);
+  p.escalated_to = '';
+  p.updated_at = now;
+  writeTable(T_PROJECTS, pt);
+
+  return { project: p };
+}
+
 /* ================= HTTP ================= */
 function sendJSON(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -287,6 +380,18 @@ async function handleApi(req, res, pathname) {
   }
   if (req.method === 'POST' && pathname === '/api/advance') {
     const result = advance(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: result });
+  }
+  if (req.method === 'POST' && pathname === '/api/stages/update') {
+    const row = updateStage(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: row });
+  }
+  if (req.method === 'POST' && pathname === '/api/escalate') {
+    const result = escalate(await readBody(req));
+    return sendJSON(res, 200, { ok: true, data: result });
+  }
+  if (req.method === 'POST' && pathname === '/api/review') {
+    const result = review(await readBody(req));
     return sendJSON(res, 200, { ok: true, data: result });
   }
   if (req.method === 'GET' && pathname === '/api/users') {

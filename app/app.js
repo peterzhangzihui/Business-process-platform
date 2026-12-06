@@ -135,19 +135,22 @@ function renderStageBar(project) {
   }).join('');
 }
 
+const ACT_LABEL = { complete: '已完成', escalate: '提交升级', approve: '评审通过', return: '退回' };
+
 function renderTimeline(logs) {
   if (!logs.length) return '<div class="hint">暂无流转记录</div>';
   return logs.map(l => {
+    const isComplete = l.action_type === 'complete';
     const kvs = [];
-    if (l.output) kvs.push('<div class="tl-kv"><span class="tl-k">完成内容</span><span class="tl-v">' + esc(l.output) + '</span></div>');
+    if (l.output) kvs.push('<div class="tl-kv"><span class="tl-k">' + (isComplete ? '完成内容' : '处理意见') + '</span><span class="tl-v">' + esc(l.output) + '</span></div>');
     if (l.document) kvs.push('<div class="tl-kv"><span class="tl-k">文字文档</span><span class="tl-v">' + esc(l.document) + '</span></div>');
     if (l.deliverable) kvs.push('<div class="tl-kv"><span class="tl-k">核心产物</span><span class="tl-v">' + esc(l.deliverable) + '</span></div>');
     if (l.conclusion) kvs.push('<div class="tl-kv"><span class="tl-k">核心结论</span><span class="tl-v">' + esc(l.conclusion) + '</span></div>');
     if (l.remark) kvs.push('<div class="tl-kv"><span class="tl-k">备注</span><span class="tl-v">' + esc(l.remark) + '</span></div>');
     if (l.attachment) kvs.push('<div class="tl-kv"><span class="tl-k">附件</span><span class="tl-v">' + esc(l.attachment) + '</span></div>');
     return '<div class="tl-item">' +
-      '<div class="tl-head">环节 ' + l.stage_no + ' · ' + esc(l.stage_name) + '<span class="tl-act">' + (l.action_type === 'complete' ? '已完成' : l.action_type) + '</span></div>' +
-      '<div class="tl-meta">完成人：' + esc(l.operator || '—') + '<span class="sep">·</span>完成时间：' + esc(l.acted_at) + '</div>' +
+      '<div class="tl-head">环节 ' + l.stage_no + ' · ' + esc(l.stage_name) + '<span class="tl-act">' + (ACT_LABEL[l.action_type] || l.action_type) + '</span></div>' +
+      '<div class="tl-meta">操作人：' + esc(l.operator || '—') + '<span class="sep">·</span>时间：' + esc(l.acted_at) + '</div>' +
       '<div class="tl-body">' + kvs.join('') + '</div>' +
     '</div>';
   }).join('');
@@ -155,24 +158,35 @@ function renderTimeline(logs) {
 
 function renderDetail(project, logs) {
   const isCompleted = project.status === 'completed';
+  const isEscalated = project.status === 'escalated';
   const cur = Number(project.current_stage);
   const curStage = stages.find(s => Number(s.stage_no) === cur);
 
+  const badge = isCompleted ? '<span class="badge completed">已完成</span>'
+    : isEscalated ? '<span class="badge escalated">已升级</span>'
+    : '<span class="badge active">进行中</span>';
+
   let html = '<div class="panel"><div class="panel-head"><h2>' + esc(project.project_name) + '</h2>' +
-    '<div style="display:flex;align-items:center;gap:8px;">' +
-    (isCompleted ? '<span class="badge completed">已完成</span>' : '<span class="badge active">进行中</span>') +
+    '<div style="display:flex;align-items:center;gap:8px;">' + badge +
     '<button class="btn sm" id="btnExportLog">导出流转记录</button></div>' +
     '</div><div class="panel-body">' +
     '<div class="tl-meta" style="margin:0 0 12px;">' +
     '项目编号：<span style="font-family:Consolas,monospace;">' + esc(project.project_id) + '</span>' +
     (project.customer_name ? '<span class="sep">·</span>甲方：' + esc(project.customer_name) : '') +
     '<span class="sep">·</span>创建时间：' + esc(project.created_at) +
+    (Number(project.return_count) > 0 ? '<span class="sep">·</span>退回次数：' + esc(project.return_count) : '') +
     '</div>' +
     '<div class="section-title">流程进度</div>' +
     '<div class="stage-bar">' + renderStageBar(project) + '</div>' +
     '</div></div>';
 
-  if (!isCompleted) {
+  if (isEscalated) {
+    html += '<div class="panel"><div class="panel-head"><h2>升级评审</h2><span class="sub">已升级至：' + esc(project.escalated_to) + ' · 当前环节：' + esc(curStage ? curStage.stage_name : '') + '</span></div>' +
+      '<div class="panel-body">' +
+      '<div class="field"><label>评审意见<i class="tip" data-tip="对被升级事项的处理意见">!</i></label><textarea id="fReview" placeholder="选填"></textarea></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn primary" id="btnApprove">评审通过（继续流程）</button><button class="btn" id="btnReturn">退回原角色</button></div>' +
+      '</div></div>';
+  } else if (!isCompleted) {
     html += '<div class="panel"><div class="panel-head"><h2>当前环节 · ' + esc(curStage ? curStage.stage_name : '') + '</h2><span class="sub">完成人：' + esc(currentRole()) + '</span></div>' +
       '<div class="panel-body">' +
       '<div class="field"><label>完成内容<span class="req">*</span><i class="tip" data-tip="本环节具体做了什么、进展如何，是必填项">!</i></label><textarea id="fOutput" placeholder="本环节完成的具体内容"></textarea></div>' +
@@ -181,7 +195,7 @@ function renderDetail(project, logs) {
       '<div class="field"><label>核心结论<i class="tip" data-tip="本环节得出的关键判断或结论">!</i></label><textarea id="fConclusion" placeholder="选填" style="min-height:56px;"></textarea></div>' +
       '<div class="field"><label>备注<i class="tip" data-tip="其他补充信息">!</i></label><input type="text" id="fRemark" placeholder="选填"></div>' +
       '<div class="field"><label>附件<i class="tip" data-tip="附件文件名，多个用分号分隔；正式文件上传后续支持">!</i></label><input type="text" id="fAttachment" placeholder="选填"></div>' +
-      '<button class="btn primary" id="btnAdvance">完成并推进到下一环节</button>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn primary" id="btnAdvance">完成并推进到下一环节</button><button class="btn" id="btnEscalate">提交升级</button></div>' +
       '</div></div>';
   }
 
@@ -192,8 +206,12 @@ function renderDetail(project, logs) {
 
   $('btnExportLog').addEventListener('click', () => exportLogs(project, logs));
 
-  if (!isCompleted) {
+  if (isEscalated) {
+    $('btnApprove').addEventListener('click', () => doReview('approve'));
+    $('btnReturn').addEventListener('click', () => doReview('return'));
+  } else if (!isCompleted) {
     $('btnAdvance').addEventListener('click', doAdvance);
+    $('btnEscalate').addEventListener('click', doEscalate);
   }
 }
 
@@ -222,6 +240,34 @@ async function doAdvance() {
   } catch (e) { showError(e.message); }
 }
 
+async function doEscalate() {
+  if (!currentProjectId) { showError('未选择项目'); return; }
+  try {
+    showError('');
+    await api('/api/escalate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: currentProjectId, operator: currentRole() })
+    });
+    await loadProjects();
+    renderWorkbench();
+    openProject(currentProjectId);
+  } catch (e) { showError(e.message); }
+}
+
+async function doReview(action) {
+  if (!currentProjectId) { showError('未选择项目'); return; }
+  try {
+    showError('');
+    await api('/api/review', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: currentProjectId, operator: currentRole(), action, output: $('fReview').value.trim() })
+    });
+    await loadProjects();
+    renderWorkbench();
+    openProject(currentProjectId);
+  } catch (e) { showError(e.message); }
+}
+
 /* ================= 待办 ================= */
 function stageRoles(s) { return (s && s.role) ? s.role.split(';').map(x => x.trim()).filter(Boolean) : []; }
 function isStageOwner(s, role) { return stageRoles(s).includes(role); }
@@ -229,8 +275,9 @@ function leadRole(s) { const r = stageRoles(s); return r.length ? r[0] : ''; }
 
 function renderTodo() {
   const role = currentRole();
-  const active = projects.filter(p => p.status === 'active');
+  const active = projects.filter(p => p.status === 'active' || p.status === 'escalated');
   const mine = active.filter(p => {
+    if (p.status === 'escalated') return p.escalated_to === role;
     const s = stages.find(x => Number(x.stage_no) === Number(p.current_stage));
     return s && isStageOwner(s, role);
   });
@@ -243,15 +290,17 @@ function renderTodo() {
     return;
   }
   $('todoList').innerHTML = active.map(p => {
+    const isEscalated = p.status === 'escalated';
     const s = stages.find(x => Number(x.stage_no) === Number(p.current_stage));
-    const isMine = s && isStageOwner(s, role);
+    const isMine = isEscalated ? p.escalated_to === role : (s && isStageOwner(s, role));
     const roles = stageRoles(s);
     const owner = roles.length ? roles.join(' · ') : '待分配';
-    const tag = isMine
-      ? '<span class="badge active">待我处理</span>'
-      : '<span class="badge gray">' + esc(owner) + ' 处理中</span>';
+    const tag = isEscalated
+      ? (isMine ? '<span class="badge escalated">待评审</span>' : '<span class="badge gray">升级待处理</span>')
+      : (isMine ? '<span class="badge active">待我处理</span>' : '<span class="badge gray">' + esc(owner) + ' 处理中</span>');
+    const meta = isEscalated ? '升级至：' + esc(p.escalated_to) + ' · 环节：' + esc(p.current_stage_name || '—') : '当前环节：' + esc(p.current_stage_name || '—');
     return '<div class="list-item" style="padding:14px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
-      '<div><div style="font-weight:600;">' + esc(p.project_name) + '</div><div class="tl-meta" style="margin:0;">当前环节：' + esc(p.current_stage_name || '—') + '</div></div>' +
+      '<div><div style="font-weight:600;">' + esc(p.project_name) + '</div><div class="tl-meta" style="margin:0;">' + meta + '</div></div>' +
       '<div style="display:flex;align-items:center;gap:8px;">' + tag + '<button class="btn sm" data-goto="' + p.project_id + '">查看</button></div>' +
       '</div>';
   }).join('');
@@ -269,16 +318,46 @@ function roleBadges(s) {
 }
 
 function renderAdmin() {
-  $('adminTable').innerHTML = '<table class="table"><thead><tr>' +
-    '<th>环节</th><th>环节名称</th><th>负责角色</th><th>说明</th>' +
+  $('adminTable').innerHTML = '<div class="table-scroll"><table class="table"><thead><tr>' +
+    '<th>环节</th><th>环节名称</th><th>负责角色</th><th>预期耗时(h)</th><th>升级目标</th><th>操作</th>' +
     '</tr></thead><tbody>' +
-    stages.map(s => '<tr><td>' + s.stage_no + '</td><td>' + esc(s.stage_name) + '</td><td>' + roleBadges(s) + '</td><td class="muted">接力推进</td></tr>').join('') +
-    '</tbody></table>';
+    stages.map(s => {
+      return '<tr data-stage="' + s.stage_no + '">' +
+        '<td>' + s.stage_no + '</td>' +
+        '<td><input class="cell-input st-name" value="' + esc(s.stage_name) + '"></td>' +
+        '<td><input class="cell-input st-role" value="' + esc(s.role) + '" placeholder="多角色用分号分隔"></td>' +
+        '<td><input class="cell-input st-hours" value="' + esc(s.expected_hours) + '" style="width:72px;" placeholder="如 24"></td>' +
+        '<td><select class="cell-input st-esc">' + escOptions(s.escalate_to) + '</select></td>' +
+        '<td><button class="btn sm st-save">保存</button></td>' +
+        '</tr>';
+    }).join('') +
+    '</tbody></table></div>';
   renderUserTable();
+
+  $('adminTable').querySelectorAll('.st-save').forEach(btn => btn.addEventListener('click', async () => {
+    const tr = btn.closest('tr');
+    const payload = {
+      stage_no: tr.dataset.stage,
+      stage_name: tr.querySelector('.st-name').value.trim(),
+      role: tr.querySelector('.st-role').value.trim(),
+      expected_hours: tr.querySelector('.st-hours').value.trim(),
+      escalate_to: tr.querySelector('.st-esc').value,
+    };
+    try {
+      showError('');
+      await api('/api/stages/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      await loadStages();
+      renderAdmin();
+    } catch (e) { showError(e.message); }
+  }));
 }
 
 function roleOptions(selected) {
   return ROLE_LIST_ADMIN.map(r => '<option value="' + r + '"' + (r === selected ? ' selected' : '') + '>' + r + '</option>').join('');
+}
+
+function escOptions(selected) {
+  return ['', ...ROLE_LIST_ADMIN].map(r => '<option value="' + r + '"' + (r === selected ? ' selected' : '') + '>' + (r || '（无）') + '</option>').join('');
 }
 
 function renderUserTable() {
@@ -287,7 +366,7 @@ function renderUserTable() {
     el.innerHTML = '<div class="list-empty">暂无用户，请添加</div>';
     return;
   }
-  el.innerHTML = '<table class="table"><thead><tr>' +
+  el.innerHTML = '<div class="table-scroll"><table class="table"><thead><tr>' +
     '<th>编号</th><th>姓名</th><th>角色</th><th>创建时间</th><th>操作</th>' +
     '</tr></thead><tbody>' +
     users.map(u => '<tr>' +
@@ -297,7 +376,7 @@ function renderUserTable() {
       '<td class="muted">' + esc(u.created_at) + '</td>' +
       '<td><button class="btn sm btn-del" data-id="' + esc(u.user_id) + '">删除</button></td>' +
       '</tr>').join('') +
-    '</tbody></table>';
+    '</tbody></table></div>';
 
   el.querySelectorAll('.role-cell').forEach(sel => sel.addEventListener('change', async () => {
     try {

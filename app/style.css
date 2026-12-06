@@ -101,8 +101,8 @@ body{
 .hero .hero-tag{font-size:12px;padding:4px 12px;border-radius:14px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.2);}
 
 /* ================= 流程总览 ================= */
-.flow{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:4px 0;}
-.flow-step{min-width:96px;flex:1;background:#FAFBFC;border:1px solid var(--border);border-radius:var(--radius);padding:12px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;}
+.flow{display:flex;align-items:stretch;gap:0;overflow-x:auto;max-width:100%;padding:4px 0;}
+.flow-step{min-width:96px;flex:1 0 96px;background:#FAFBFC;border:1px solid var(--border);border-radius:var(--radius);padding:12px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;}
 .flow-step .f-num{width:24px;height:24px;border-radius:50%;background:var(--brand-light);color:var(--brand);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;}
 .flow-step .f-name{font-size:12px;line-height:17px;color:var(--text-2);}
 .flow-arrow{flex-shrink:0;width:28px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:16px;}
@@ -172,6 +172,9 @@ body{
 .table td:first-child{color:var(--text-2);}
 
 /* ================= 账号 ================= */
+.cell-input{height:30px;padding:0 8px;border:1px solid var(--border);border-radius:var(--radius);font-size:13px;background:var(--card);color:var(--text);font-family:inherit;}
+.cell-input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-light);}
+select.cell-input{cursor:pointer;}
 .role-cell{height:30px;padding:0 8px;border:1px solid var(--border);border-radius:var(--radius);font-size:13px;background:var(--card);cursor:pointer;color:var(--text);}
 .role-cell:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-light);}
 .btn-del{color:var(--danger);}
@@ -190,24 +193,60 @@ body{
 .list-empty{padding:40px;text-align:center;color:var(--text-3);font-size:14px;}
 .section-title{font-size:15px;font-weight:600;margin:4px 0 12px;display:flex;align-items:center;gap:6px;}
 
+/* ================= 表格横向滚动容器 ================= */
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+
 /* ================= 响应式 ================= */
+/* 平板 */
 @media(max-width:860px){
   .workbench{flex-direction:column;}
   .wb-left{width:100%;}
   .content{padding:14px 12px;}
+  .resizer{display:none;}
 }
+/* 手机 */
 @media(max-width:640px){
-  .sidebar{width:56px;}
-  .logo{padding:0;justify-content:center;}
-  .logo .logo-name,.logo .logo-sub{display:none;}
-  .nav-item{justify-content:center;padding:12px 0;}
+  .sidebar{width:52px;}
+  .logo{height:52px;padding:0;justify-content:center;}
+  .logo .logo-mark{width:26px;height:26px;font-size:14px;}
+  .logo .logo-name{display:none;}
+  .nav{padding:8px 6px;gap:2px;}
+  .nav-item{padding:11px 0;justify-content:center;}
   .nav-item .nav-text,.nav-item .nav-badge{display:none;}
-  .sidebar-user{justify-content:center;padding:14px 0;}
+  .sidebar-user{padding:12px 0;justify-content:center;}
   .sidebar-user .u-info{display:none;}
-  .topbar{padding:0 12px;}
-  .page-title{font-size:17px;}
-  .tb-right{gap:10px;}
+  .topbar{height:52px;padding:0 10px;}
+  .page-title{font-size:16px;line-height:24px;}
+  .tb-right{gap:8px;}
+  .role-switch{gap:4px;}
   .role-switch label{display:none;}
-  .hero{padding:22px 18px;}
-  .hero h1{font-size:20px;line-height:30px;}
+  .role-switch select{height:30px;max-width:92px;padding:0 8px;font-size:13px;}
+  .tb-avatar{width:30px;height:30px;font-size:13px;}
+  .content{padding:12px 8px;}
+  .hero{padding:18px 14px;}
+  .hero h1{font-size:18px;line-height:26px;}
+  .hero .hero-desc{font-size:13px;line-height:20px;}
+  .hero .hero-tag{font-size:11px;padding:3px 9px;}
+  .panel{margin-bottom:12px;}
+  .panel-head{padding:12px 14px;}
+  .panel-head h2{font-size:15px;}
+  .panel-body{padding:14px;}
+  .cap-grid{grid-template-columns:1fr;}
+  .flow-step{min-width:82px;padding:10px 8px;}
+  .flow-step .f-name{font-size:11px;}
+  .flow-arrow{width:20px;font-size:14px;}
+  .stage-chip{font-size:12px;padding:5px 9px;gap:4px;}
+  .stage-chip .num{width:16px;height:16px;font-size:10px;}
+  .timeline{padding-left:16px;}
+  .tl-item{padding:0 0 16px 12px;}
+  .tl-head{font-size:13px;}
+  .tl-body{padding:10px 12px;}
+  .tl-k{min-width:56px;}
+  .tl-kv{font-size:12px;line-height:18px;}
+  .proj-card .pc-name{font-size:13px;}
+  .field input,.field textarea,.field select{font-size:16px;}
+  .account-card{flex-direction:column;}
+  .user-add{flex-wrap:wrap;}
+  .user-add .field{flex:1 1 100%;}
+  .btn{height:36px;}
 }
