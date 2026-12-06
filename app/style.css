@@ -313,3 +313,30 @@ select.cell-input{cursor:pointer;}
 .rule-tip{font-size:12px;}
 .admin-gate-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 .admin-gate-row input{width:240px;height:34px;padding:0 10px;border:1px solid var(--border,#D8DFEA);border-radius:6px;font-size:14px;}
+
+/* ================= 分析看板 ================= */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;}
+.kpi{background:#FAFBFC;border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;}
+.kpi .k-label{font-size:12px;color:var(--text-3);}
+.kpi .k-value{font-size:22px;font-weight:700;color:var(--text);line-height:30px;margin-top:2px;}
+.kpi.warn .k-value{color:var(--warning);}
+.kpi.txt .k-value{font-size:16px;line-height:30px;}
+.ana-row{display:flex;align-items:center;gap:12px;padding:7px 0;}
+.ana-stage{width:170px;flex-shrink:0;font-size:13px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ana-bar-wrap{flex:1;height:16px;background:#F0F3F8;border-radius:4px;overflow:hidden;min-width:80px;}
+.ana-bar{height:100%;background:var(--brand);border-radius:4px;transition:width .3s;}
+.ana-val{width:210px;flex-shrink:0;font-size:12px;color:var(--text-3);white-space:nowrap;}
+.rate-cell{display:flex;align-items:center;gap:8px;min-width:150px;}
+.rate-cell span{font-size:12px;color:var(--text-2);white-space:nowrap;}
+.rate-bar{height:8px;border-radius:4px;background:var(--brand);min-width:0;flex-shrink:0;max-width:64px;}
+#anaStageTable td:first-child,#anaRoleTable td:first-child{white-space:nowrap;}
+.rate-bar.r0{background:#D8DFEA;}
+.rate-bar.r-ok{background:var(--brand);}
+.rate-bar.r-warn{background:var(--warning);}
+.rate-bar.r-danger{background:var(--danger);}
+.ana-note{line-height:20px;}
+@media(max-width:640px){
+  .ana-stage{width:110px;font-size:12px;}
+  .ana-val{width:auto;flex:1;min-width:0;}
+  .rate-cell{min-width:0;flex-wrap:wrap;}
+}

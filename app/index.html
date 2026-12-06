@@ -201,14 +201,36 @@
       <!-- ========== 视图：分析看板（阶段三） ========== -->
       <div id="view-analytics" style="display:none;">
         <div class="panel">
-          <div class="panel-head"><h2>分析看板</h2><span class="sub">阶段三功能 · 基于流转日志自动统计</span></div>
-          <div class="panel-body">
-            <div class="cap-grid">
-              <div class="cap"><div class="c-icon">效</div><div class="c-t">环节效率</div><div class="c-d">平均耗时、P90 耗时、超时率、退回率、升级率——按环节逐一统计。</div></div>
-              <div class="cap"><div class="c-icon">客</div><div class="c-t">项目维度</div><div class="c-d">项目数、平均流转周期、异常次数，识别交付慢的项目。</div></div>
-              <div class="cap"><div class="c-icon">岗</div><div class="c-t">角色负载</div><div class="c-d">平均响应时长、超时次数，用于负载观察（不用于个人绩效排名）。</div></div>
+          <div class="panel-head"><h2>分析看板</h2><span class="sub" id="anaSub"></span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select class="export-select" id="anaRange" title="统计时间范围">
+                <option value="all">全部时间</option>
+                <option value="1">近 1 天</option>
+                <option value="7">近 7 天</option>
+                <option value="30">近 30 天</option>
+              </select>
+              <button class="btn sm" id="btnAnaExport" title="导出环节统计 CSV">导出 CSV</button>
             </div>
-            <div class="hint" style="margin-top:16px;">该模块随阶段三交付开放：将从 stage_logs.csv 派生统计（不另立事实源），支持时间范围筛选，数据来自独立部署环境的自有存储。</div>
+          </div>
+          <div class="panel-body">
+            <div class="kpi-grid" id="anaKpi"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>环节耗时</h2><span class="sub">平均耗时 · P90 耗时（按环节）</span></div>
+          <div class="panel-body" id="anaStageChart"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>异常率明细</h2><span class="sub">超时率 · 退回率 · 升级率（按环节）</span></div>
+          <div class="panel-body" id="anaStageTable"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>角色负载</h2><span class="sub">按完成人统计 · 用于负载观察（不用于个人绩效排名）</span></div>
+          <div class="panel-body" id="anaRoleTable"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-body">
+            <div class="hint ana-note">统计口径：环节耗时 = 上一环节完成 → 本环节完成的间隔（首环节从项目创建起算），进行中环节不计入；超时 = 耗时超过该环节预期时长（未配置按告警默认 48 小时）；退回率 / 升级率 = 该环节退回 / 升级次数 ÷ 该环节完成次数。数据全部由流转日志与项目表实时派生，不另立事实源。</div>
           </div>
         </div>
       </div>

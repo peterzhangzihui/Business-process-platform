@@ -481,6 +481,103 @@ function runAlertScan(trigger) {
   }
 }
 
+/* ---------- 分析看板（只读统计，全部由 stage_logs.csv / projects.csv 派生，不另立事实源） ---------- */
+// 口径：
+// 环节耗时 = 上一环节完成时间 → 本环节完成时间 的间隔（首环节从项目创建时间起算）；
+//   按日志时间顺序逐条推进，退回后同一环节再次完成也按顺序各计一次；进行中环节不计入。
+// 超时 = 耗时 > 该环节预期时长（role_stage_map 未配置时用 alert_default_hours，默认 48h）。
+// 退回率 / 升级率 = 该环节 return / escalate 日志数 ÷ 该环节完成次数。
+function parseTs(t) {
+  const d = new Date(String(t).replace(/-/g, '/'));
+  return isNaN(d.getTime()) ? null : d.getTime();
+}
+function round1(n) { return isFinite(n) ? Math.round(n * 10) / 10 : null; }
+function round2(n) { return isFinite(n) ? Math.round(n * 100) / 100 : null; }
+
+function computeAnalytics(days) {
+  const generated_at = nowStr();
+  const daysN = Number(days) > 0 ? Number(days) : 0;
+  const cutoff = daysN > 0 ? Date.now() - daysN * 86400000 : null;
+  const logsAll = readTable(T_LOGS).rows;
+  const logs = cutoff == null ? logsAll : logsAll.filter(l => { const t = parseTs(l.acted_at); return t != null && t >= cutoff; });
+  const projectsAll = listProjects();
+  const projects = cutoff == null ? projectsAll : projectsAll.filter(p => { const t = parseTs(p.created_at); return t != null && t >= cutoff; });
+  const stages = getStages();
+  const defHours = getNumConfig('alert_default_hours', 48);
+  const expectMap = {};
+  stages.forEach(s => { expectMap[String(Number(s.stage_no))] = Number(s.expected_hours) > 0 ? Number(s.expected_hours) : defHours; });
+
+  // 逐项目按日志时间顺序推环节耗时
+  const byProject = {};
+  for (const l of logs) (byProject[l.project_id] = byProject[l.project_id] || []).push(l);
+
+  const stageAgg = {}; // stage_no -> { durs:[], timeouts, returns, escalates, approves }
+  const roleAgg = {};  // operator -> { completes, sum, timeouts }
+  for (const p of projects) {
+    const ls = (byProject[p.project_id] || []).slice()
+      .sort((a, b) => (parseTs(a.acted_at) || 0) - (parseTs(b.acted_at) || 0));
+    let prev = parseTs(p.created_at);
+    for (const l of ls) {
+      const t = parseTs(l.acted_at);
+      if (t == null) continue;
+      const no = String(Number(l.stage_no) || 0);
+      if (!stageAgg[no]) stageAgg[no] = { durs: [], timeouts: 0, returns: 0, escalates: 0, approves: 0 };
+      if (l.action_type === 'return') stageAgg[no].returns++;
+      else if (l.action_type === 'escalate') stageAgg[no].escalates++;
+      else if (l.action_type === 'approve') stageAgg[no].approves++;
+      else if (l.action_type === 'complete' && prev != null) {
+        const h = (t - prev) / 3600000;
+        if (h >= 0) {
+          stageAgg[no].durs.push(h);
+          const ra = roleAgg[l.operator || '（未记录）'] = roleAgg[l.operator || '（未记录）'] || { completes: 0, sum: 0, timeouts: 0 };
+          ra.completes++; ra.sum += h;
+          if (h > (expectMap[no] || defHours)) { stageAgg[no].timeouts++; ra.timeouts++; }
+        }
+      }
+      prev = t;
+    }
+  }
+
+  const stageRows = stages.map(s => {
+    const no = String(Number(s.stage_no));
+    const a = stageAgg[no] || { durs: [], timeouts: 0, returns: 0, escalates: 0, approves: 0 };
+    const durs = a.durs.slice().sort((x, y) => x - y);
+    const n = durs.length;
+    const avg = n ? durs.reduce((x, y) => x + y, 0) / n : null;
+    const p90 = n ? durs[Math.max(0, Math.ceil(n * 0.9) - 1)] : null;
+    const max = n ? durs[n - 1] : null;
+    const expected = expectMap[no] || defHours;
+    return {
+      stage_no: Number(s.stage_no), stage_name: s.stage_name, expected_hours: expected,
+      completes: n, avg_hours: round2(avg), p90_hours: round2(p90), max_hours: round2(max),
+      timeouts: a.timeouts, timeout_rate: n ? round1(a.timeouts / n * 100) : null,
+      returns: a.returns, return_rate: n ? round1(a.returns / n * 100) : null,
+      escalates: a.escalates, escalate_rate: n ? round1(a.escalates / n * 100) : null,
+    };
+  });
+
+  const completed = projects.filter(p => p.status === 'completed');
+  const cycles = completed.map(p => {
+    const a = parseTs(p.created_at), b = parseTs(p.completed_at);
+    return a != null && b != null && b >= a ? (b - a) / 3600000 : null;
+  }).filter(x => x != null);
+  const kpi = {
+    projects_total: projects.length,
+    active: projects.filter(p => p.status === 'active').length,
+    escalated: projects.filter(p => p.status === 'escalated').length,
+    completed: completed.length,
+    avg_cycle_hours: cycles.length ? round2(cycles.reduce((x, y) => x + y, 0) / cycles.length) : null,
+    returns_total: logs.filter(l => l.action_type === 'return').length,
+    escalates_total: logs.filter(l => l.action_type === 'escalate').length,
+    logs_total: logs.length,
+  };
+  const roles = Object.keys(roleAgg).map(k => {
+    const r = roleAgg[k];
+    return { operator: k, completes: r.completes, avg_hours: round2(r.sum / r.completes), timeouts: r.timeouts };
+  }).sort((a, b) => b.completes - a.completes);
+  return { generated_at, days: daysN, kpi, stages: stageRows, roles };
+}
+
 /* ================= HTTP ================= */
 function sendJSON(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -537,6 +634,10 @@ async function handleApi(req, res, pathname) {
   }
   if (req.method === 'GET' && pathname === '/api/alerts') {
     return sendJSON(res, 200, { ok: true, data: computeAlerts() });
+  }
+  if (req.method === 'GET' && pathname === '/api/analytics') {
+    const days = new URL(req.url, 'http://localhost').searchParams.get('days') || 0;
+    return sendJSON(res, 200, { ok: true, data: computeAnalytics(days) });
   }
   if (req.method === 'GET' && pathname === '/api/public-info') {
     // 公开只读：访客可用的版本上限（不含任何敏感配置）

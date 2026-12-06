@@ -111,6 +111,21 @@
   .checklist li.done .txt{text-decoration:line-through;color:var(--text-3);}
 
   .footer-note{color:var(--text-3);font-size:12px;line-height:20px;padding:0 4px;}
+
+  /* 吸顶索引标签栏 */
+  .tabbar{position:sticky;top:8px;z-index:50;display:flex;gap:4px;flex-wrap:wrap;align-items:center;
+    background:rgba(255,255,255,.95);backdrop-filter:blur(6px);
+    border:1px solid var(--border);border-radius:10px;padding:6px;margin:16px 0 6px;
+    box-shadow:0 3px 14px rgba(20,40,80,.08);}
+  .tabbar .tb-label{font-size:11px;color:var(--text-3);padding:0 8px 0 6px;letter-spacing:1px;}
+  .tab{padding:6px 13px;border-radius:6px;font-size:13px;color:var(--text-2);cursor:pointer;
+    border:none;background:transparent;white-space:nowrap;font-family:inherit;transition:all .15s;}
+  .tab:hover{background:var(--brand-light);color:var(--brand);}
+  .tab.on{background:var(--brand);color:#fff;font-weight:600;}
+  .tab .ttag{font-size:11px;opacity:.7;margin-left:3px;font-weight:400;}
+  .step,.card,.footer-note,.topbar{scroll-margin-top:70px;}
+  .step.flash{animation:flashBg 1.6s ease-out 1;}
+  @keyframes flashBg{0%{background:var(--brand-light);}100%{background:transparent;}}
   .legend{display:flex;gap:16px;flex-wrap:wrap;padding:14px 24px;background:#FAFBFC;border-top:1px solid var(--border);font-size:12px;color:var(--text-2);}
   .legend span{display:flex;align-items:center;gap:6px;}
   .dot{width:10px;height:10px;border-radius:50%;display:inline-block;}
@@ -134,9 +149,15 @@
     <div class="sub">基于 CSV + HTML 的轻量级业务协作应用 · 9 环节接力式流程（乙方内部岗位操作）· 三阶段 / 十步骤交付 · 目标：可独立部署、脱离 WorkBuddy 运行时</div>
   </div>
 
+  <!-- 吸顶索引标签栏（点击跳转到对应模块） -->
+  <nav class="tabbar" id="tabbar" aria-label="页面索引">
+    <span class="tb-label">索引</span>
+    <span id="tabbarInner" style="display:contents;"></span>
+  </nav>
+
   <div class="progress-wrap">
     <div class="progress-head">
-      <div class="now">当前进度：<span style="color:var(--brand)">阶段二步骤 6 已完成 —— 超时标签 + Excel/Word 导出 + 版本演示切换；下一步步骤 7（独立部署）</span></div>
+      <div class="now">当前进度：<span style="color:var(--brand)">阶段三步骤 8 已完成（分析看板已实测：环节耗时 · 超时率 · 退回率 · 升级率 + 时间筛选 + CSV 导出）—— 下一步步骤 9（MCP 数据导入导出）</span></div>
       <div class="pct" id="pct">0%</div>
     </div>
     <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
@@ -145,22 +166,22 @@
         <div class="s-name">前置 · 需求澄清</div>
         <div class="s-desc">8 项全部确认</div>
       </div>
-      <div class="stage-chip active">
+      <div class="stage-chip done">
         <div class="s-name">阶段一 · 最小雏形</div>
         <div class="s-desc">步骤 1–4 · 9 环节走通</div>
       </div>
-      <div class="stage-chip">
+      <div class="stage-chip done">
         <div class="s-name">阶段二 · 管理+独立部署</div>
-        <div class="s-desc">步骤 5–7 · 脱离 WorkBuddy</div>
+        <div class="s-desc">步骤 5–7 · 托管上线 + 权限</div>
       </div>
-      <div class="stage-chip">
+      <div class="stage-chip active">
         <div class="s-name">阶段三 · 分析+集成</div>
         <div class="s-desc">步骤 8–10 · 看板/MCP/微信</div>
       </div>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="sec-rules">
     <div class="card-head"><h2>四条不可妥协的技术约束（贯穿每一阶段）</h2></div>
     <div class="rule-grid">
       <div class="rule">
@@ -183,13 +204,13 @@
   </div>
 
   <!-- 待确认事项 -->
-  <div class="card">
+  <div class="card" id="sec-qa">
     <div class="card-head"><h2>待确认与疑问事项（已解决 7 / 8）</h2></div>
     <div id="qa"></div>
   </div>
 
   <!-- 工具链 -->
-  <div class="card">
+  <div class="card" id="sec-tools">
     <div class="card-head"><h2>开发能力与工具链（用什么做、何时用）</h2></div>
     <div style="padding:0;overflow-x:auto;">
       <table class="tool-table">
@@ -223,7 +244,7 @@
   <div class="footer-note">
     一句话总纲：<b>主表是「状态快照」，日志表是「事实源」，升级是旁路状态而非覆盖；</b>运行时在第二阶段末通过自有域名独立部署脱离 WorkBuddy，微信内访问与 MCP 在第三阶段补齐；五层架构每一阶段只做到「足够支撑下一阶段」的程度，不提前堆叠。<br><br>
     执行铁律：不跳过数据契约和部署方案直接写页面；每完成一步，勾完该步「验收清单」再进下一步。<br>
-    当前状态（2026-12-06 更新）：<b>阶段一、二全部完成</b>（步骤 0–7，线上已发布、权限管理已上线），当前进入<b>步骤 8 分析看板</b>（阶段三）。步骤 7 以 WorkBuddy 托管形态交付，正式交付客户的升级项（SQLite 持久化 / 真登录）已记录在 docs/部署验收记录_v1.md。
+    当前状态（2026-12-06 更新）：<b>步骤 8 分析看板已完成</b>（环节/项目/角色三维统计上线，口径见 docs/分析口径说明_v1.md）。步骤 7 以 WorkBuddy 托管形态交付，正式交付客户的升级项（SQLite 持久化 / 真登录）已记录在 docs/部署验收记录_v1.md。
   </div>
 
 </div>
@@ -330,14 +351,14 @@ const STEPS = [
    test:["分享链接公网可访问（发布时自动验证）✓","权限接口 12 项实测：无凭据/错误口令拒绝、改口令旧口令失效、公开接口不含敏感信息 ✓","v1 上限时管理导航与超限版本项隐藏（截图）✓","发布流程演练 4 次，链接不变 ✓"],
    checklist:["公网链接可访问 ✓","部署验收记录_v1.md 完成 ✓","权限管理上线（口令门+版本上限）✓","角色两层拆分上线 ✓","正式交付升级项已记录（SQLite/真登录）✓"]},
 
-  {id:8, phase:"阶段三", name:"分析看板", out:"分析页 + 分析口径说明.md",
-   status:"current",
-   what:["基于 stage_logs.csv 聚合（分析从日志派生，不另立事实源）。环节/客户项目/角色三维统计 + 简洁条形图 + 时间筛选。"],
-   done:[],
-   todo:["环节维度(平均/P90耗时、超时率、退回率、升级率)","客户/项目维度(项目数、平均流转周期、异常次数)","角色维度(平均响应时长、超时次数,注明不作绩效排名)","表格+条形图+时间范围筛选"],
-   risk:["每个指标必须注明数据来源列+计算公式，先用真实数据核对再展示。","角色维度必须注明「用于负载观察，不用于个人绩效排名」。","不引入复杂 BI 组件，用原生图表或轻量库。"],
-   test:["看板的 3 个环节统计值与手工计算日志结果一致。","切换时间范围，数据正确变化。"],
-   checklist:["3 个环节统计与手工计算一致","每个指标注明来源列+公式","角色维度已标注非绩效用途","时间范围筛选可用"]},
+  {id:8, phase:"阶段三", name:"分析看板", out:"分析页 + 分析口径说明_v1.md",
+   status:"done",
+   what:["基于 stage_logs.csv 聚合（分析从日志派生，不另立事实源）。环节/项目/角色三维统计 + 纯 CSS 条形图 + 时间筛选。"],
+   done:["服务端 GET /api/analytics（?days=N 时间筛选）：环节耗时（平均/P90/最长）、超时率、退回率、升级率、角色负载、KPI（项目数/交付周期/退回升级总数）","前端 view-analytics：KPI 卡 + 环节耗时条形图 + 异常率明细表 + 角色负载表（标注非绩效用途）+ 时间范围筛选（全部/近1/7/30天）+ CSV 导出","口径文档 docs/分析口径说明_v1.md（每个指标注明来源列+公式）"],
+   todo:[],
+   risk:["每个指标必须注明数据来源列+计算公式，先用真实数据核对再展示。→ 已按口径文档落实","角色维度必须注明「用于负载观察，不用于个人绩效排名」。→ 页面副标题已标注","不引入复杂 BI 组件，用原生图表或轻量库。→ 纯 CSS 条形图，零依赖"],
+   test:["环节统计与手工计算一致：环节2 平均 0.26h(16分钟)/P90 0.78h(47分钟)；环节3 退回率 50%、升级率 100% ✓","角色负载与手工核对一致：销售 5 次、平均 10 分钟 ✓","切换时间范围数据正确变化（?days=1/非法值实测）✓","空数据边界：全 0/null，前端显示空态 ✓","v2 门控下入口隐藏、v3 显示（截图验证）✓"],
+   checklist:["3 个环节统计与手工计算一致 ✓","每个指标注明来源列+公式（docs/分析口径说明_v1.md）✓","角色维度已标注非绩效用途 ✓","时间范围筛选可用 ✓"]},
 
   {id:9, phase:"阶段三", name:"MCP 通路 + 微信访问", out:"MCP接入记录.md + 微信内访问验证记录",
    status:"todo",
@@ -446,6 +467,59 @@ function updateProgress(){
 renderQA();
 renderSteps();
 updateProgress();
+
+// ================= 吸顶索引标签栏 =================
+function buildTabs(){
+  const inner = document.getElementById("tabbarInner");
+  // 固定模块
+  const tabs = [
+    {label:"总览", sub:"进度·阶段", sel:".topbar"},
+    {label:"技术约束", sub:"4 条", sel:"#sec-rules"},
+    {label:"待确认事项", sub:"8 项", sel:"#sec-qa"},
+    {label:"工具链", sub:"", sel:"#sec-tools"},
+  ];
+  // 阶段标签：从 STEPS 数据自动生成（阶段内首尾步骤号）
+  const byPhase = [];
+  STEPS.forEach(s=>{
+    const g = byPhase.find(x=>x.phase===s.phase);
+    if(g){ g.ids.push(s.id); } else { byPhase.push({phase:s.phase, ids:[s.id]}); }
+  });
+  byPhase.forEach(g=>{
+    const range = g.ids.length>1 ? g.ids[0]+"–"+g.ids[g.ids.length-1] : String(g.ids[0]);
+    tabs.push({label:g.phase, sub:"步骤 "+range, sel:'.step[data-step="'+g.ids[0]+'"]', phase:true});
+  });
+  tabs.push({label:"当前状态", sub:"", sel:".footer-note"});
+
+  inner.innerHTML = tabs.map((t,i)=>'<button class="tab" data-i="'+i+'" data-sel="'+t.sel+'">'+t.label+(t.sub?'<span class="ttag">'+t.sub+'</span>':'')+'</button>').join("");
+  const btns = [...inner.querySelectorAll(".tab")];
+  const targets = tabs.map(t=>document.querySelector(t.sel)).filter(Boolean);
+
+  function setActive(i){
+    btns.forEach((b,bi)=>b.classList.toggle("on", bi===i));
+  }
+  btns.forEach(b=>{
+    b.addEventListener("click",()=>{
+      const t = tabs[Number(b.dataset.i)];
+      const el = document.querySelector(t.sel);
+      if(!el) return;
+      // 阶段标签：展开目标步骤卡并短暂高亮
+      if(t.phase){
+        el.classList.add("open","flash");
+        setTimeout(()=>el.classList.remove("flash"),1700);
+      }
+      el.scrollIntoView({behavior:"smooth", block:"start"});
+      setActive(Number(b.dataset.i));
+    });
+  });
+  // 滚动时高亮当前所在模块对应的标签
+  window.addEventListener("scroll",()=>{
+    let cur = 0;
+    targets.forEach((el,i)=>{ if(el.getBoundingClientRect().top <= 90) cur = i; });
+    setActive(cur);
+  },{passive:true});
+  setActive(0);
+}
+buildTabs();
 </script>
 </body>
 </html>

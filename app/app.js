@@ -191,6 +191,7 @@ function switchView(view) {
   if (view === 'overview') { renderFlow(); renderAlerts(); }
   if (view === 'workbench') { renderWorkbench(); if (currentProjectId) openProject(currentProjectId); }
   if (view === 'todo') renderTodo();
+  if (view === 'analytics') renderAnalytics();
   if (view === 'admin') enterAdminView();
 }
 
@@ -616,6 +617,96 @@ async function doReview(action) {
     openProject(currentProjectId);
   } catch (e) { showError(e.message); }
 }
+
+/* ================= 分析看板（阶段三） ================= */
+let lastAnalytics = null;
+
+function fmtH(h) {
+  if (h == null || !isFinite(h)) return '—';
+  if (h >= 1) return h.toFixed(1) + ' 小时';
+  if (h >= 1 / 60) return Math.round(h * 60) + ' 分钟';
+  return '&lt;1 分钟';
+}
+
+async function renderAnalytics() {
+  const range = $('anaRange').value;
+  try {
+    const data = await api('/api/analytics' + (range === 'all' ? '' : '?days=' + range));
+    lastAnalytics = data;
+    renderAnalyticsData(data);
+  } catch (e) {
+    ['anaKpi', 'anaStageChart', 'anaStageTable', 'anaRoleTable'].forEach(id => {
+      $(id).innerHTML = '<div class="alert-empty">加载失败：' + esc(e.message) + '</div>';
+    });
+  }
+}
+
+function renderAnalyticsData(d) {
+  const rangeTxt = d.days > 0 ? '近 ' + d.days + ' 天' : '全部时间';
+  $('anaSub').textContent = rangeTxt + ' · 共 ' + d.kpi.logs_total + ' 条日志 · 统计时间 ' + d.generated_at;
+
+  // KPI 卡
+  const k = d.kpi;
+  const kpiDef = [
+    ['项目总数', k.projects_total, ''],
+    ['进行中', k.active, ''],
+    ['已升级', k.escalated, k.escalated > 0 ? 'warn' : ''],
+    ['已完成', k.completed, ''],
+    ['平均交付周期', fmtH(k.avg_cycle_hours), 'txt'],
+    ['退回总次数', k.returns_total, k.returns_total > 0 ? 'warn' : ''],
+    ['升级总次数', k.escalates_total, ''],
+  ];
+  $('anaKpi').innerHTML = kpiDef.map(x =>
+    '<div class="kpi' + (x[2] ? ' ' + x[2] : '') + '"><div class="k-label">' + x[0] + '</div><div class="k-value">' + x[1] + '</div></div>'
+  ).join('');
+
+  // 环节耗时条形图（平均耗时，纯 CSS，宽度相对最大值）
+  const maxAvg = Math.max.apply(null, d.stages.map(s => s.avg_hours || 0).concat([0]));
+  $('anaStageChart').innerHTML = d.stages.map(s => {
+    const w = maxAvg > 0 && s.avg_hours != null ? Math.max(2, Math.round(s.avg_hours / maxAvg * 100)) : 0;
+    return '<div class="ana-row">' +
+      '<div class="ana-stage">' + s.stage_no + ' · ' + esc(s.stage_name) + '</div>' +
+      '<div class="ana-bar-wrap">' + (w ? '<div class="ana-bar" style="width:' + w + '%;"></div>' : '') + '</div>' +
+      '<div class="ana-val">平均 ' + fmtH(s.avg_hours) + ' · P90 ' + fmtH(s.p90_hours) + '</div>' +
+      '</div>';
+  }).join('');
+
+  // 异常率明细表
+  const ratePill = (n, denom) => {
+    if (!denom) return '<span class="muted">—</span>';
+    const pct = Math.round(n / denom * 1000) / 10;
+    const cls = pct <= 0 ? 'r0' : pct < 20 ? 'r-ok' : pct < 50 ? 'r-warn' : 'r-danger';
+    return '<div class="rate-cell"><div class="rate-bar ' + cls + '" style="width:' + Math.min(100, pct) + '%;"></div><span>' + pct + '%（' + n + ' 次）</span></div>';
+  };
+  $('anaStageTable').innerHTML = '<div class="table-scroll"><table class="table"><thead><tr>' +
+    '<th>环节</th><th>完成次数</th><th>平均耗时</th><th>预期(h)</th><th>超时率</th><th>退回率</th><th>升级率</th>' +
+    '</tr></thead><tbody>' +
+    d.stages.map(s => '<tr>' +
+      '<td>' + s.stage_no + ' · ' + esc(s.stage_name) + '</td>' +
+      '<td>' + s.completes + '</td>' +
+      '<td>' + fmtH(s.avg_hours) + '</td>' +
+      '<td>' + s.expected_hours + '</td>' +
+      '<td>' + ratePill(s.timeouts, s.completes) + '</td>' +
+      '<td>' + ratePill(s.returns, s.completes) + '</td>' +
+      '<td>' + ratePill(s.escalates, s.completes) + '</td>' +
+      '</tr>').join('') +
+    '</tbody></table></div>';
+
+  // 角色负载表
+  $('anaRoleTable').innerHTML = d.roles.length
+    ? '<div class="table-scroll"><table class="table"><thead><tr><th>完成人</th><th>完成次数</th><th>平均耗时</th><th>超时次数</th></tr></thead><tbody>' +
+      d.roles.map(r => '<tr><td>' + esc(r.operator) + '</td><td>' + r.completes + '</td><td>' + fmtH(r.avg_hours) + '</td><td>' + r.timeouts + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<div class="alert-empty">所选时间范围内暂无完成记录</div>';
+}
+
+function exportAnalytics() {
+  if (!lastAnalytics) { showError('暂无分析数据可导出'); return; }
+  const header = ['stage_no', 'stage_name', 'completes', 'avg_hours', 'p90_hours', 'max_hours', 'expected_hours', 'timeouts', 'timeout_rate', 'returns', 'return_rate', 'escalates', 'escalate_rate'];
+  downloadCSV('分析看板_环节统计_' + stamp() + '.csv', header, lastAnalytics.stages);
+}
+$('anaRange').addEventListener('change', renderAnalytics);
+$('btnAnaExport').addEventListener('click', exportAnalytics);
 
 /* ================= 待办 ================= */
 function stageRoles(s) { return (s && s.role) ? s.role.split(';').map(x => x.trim()).filter(Boolean) : []; }
