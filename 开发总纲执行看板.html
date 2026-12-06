@@ -157,7 +157,7 @@
 
   <div class="progress-wrap">
     <div class="progress-head">
-      <div class="now">当前进度：<span style="color:var(--brand)">阶段三步骤 8 已完成（分析看板已实测：环节耗时 · 超时率 · 退回率 · 升级率 + 时间筛选 + CSV 导出）—— 下一步步骤 9（MCP 数据导入导出）</span></div>
+      <div class="now">当前进度：<span style="color:var(--brand)">步骤 9 MCP 通路已跑通（导入 import_projects 幂等实测 + 导出 query_data/create_archive 归档包，零依赖 stdio 实现）—— 剩微信内访问验证（待张博士确认域名方案）</span></div>
       <div class="pct" id="pct">0%</div>
     </div>
     <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
@@ -361,13 +361,13 @@ const STEPS = [
    checklist:["3 个环节统计与手工计算一致 ✓","每个指标注明来源列+公式（docs/分析口径说明_v1.md）✓","角色维度已标注非绩效用途 ✓","时间范围筛选可用 ✓"]},
 
   {id:9, phase:"阶段三", name:"MCP 通路 + 微信访问", out:"MCP接入记录.md + 微信内访问验证记录",
-   status:"todo",
+   status:"current",
    what:["导入方向至少一条 MCP 通路（客户信息等结构化数据）。导出方向按 API 有无分别处理。微信内打开待办页验证。"],
-   done:[],
-   todo:["至少一条 MCP 导入通路跑通","导出方向：有API配MCP连接器；无API做批量归档包(ZIP)","微信内置浏览器打开待办页(自有域名+HTTPS)"],
-   risk:["MCP 是「调用外部 API 的通道」，不是自动同步引擎。","无 API 系统明确标注「批量归档，不是实时同步」。","微信访问必须走自有域名，不能用 WorkBuddy 托管链接。","若外部凭证未就绪，用公开数据源验证通路并标注「待凭证就绪后替换」。"],
-   test:["MCP 导入通路在至少一个外部数据源跑通。","批量归档包可解压、命名可追溯。","自有域名下微信内打开待办页成功。","如需 OAuth 单独处理。"],
-   checklist:["MCP 导入通路至少一条跑通","批量归档包可解压且命名可追溯","微信内(自有域名)打开待办页成功","MCP接入记录.md + 微信验证记录完成"]},
+   done:["零依赖 MCP 服务器 tools/mcp-server.js（stdio JSON-RPC 2.0 手写，ZIP store-only 手写含 CRC32）","导入：import_projects 批量导入客户/项目 → projects.csv（ID 自动生成、环节名映射、同名同客户幂等跳过、非法输入报错）","导出：query_data 只读查询 5 张表（白名单校验）+ create_archive 批量归档包（5 CSV + MANIFEST 追溯清单，命名含日期时间）","已注册 ~/.workbuddy/mcp.json（business-flow-platform，待信任加载）","docs/MCP接入记录.md（定位纠偏/工具清单/实测表/风险边界）"],
+   todo:["微信内置浏览器打开待办页(自有域名+HTTPS)——待张博士确认域名方案"],
+   risk:["MCP 是「调用外部 API 的通道」，不是自动同步引擎。→ 接入记录第一节已明确，导入/归档均标注快照非实时","无 API 系统明确标注「批量归档，不是实时同步」。→ MANIFEST 与工具描述均已标注","微信访问必须走自有域名，不能用 WorkBuddy 托管链接。→ 待域名方案","MCP 通路为本机管理员级通道，可绕过网页管理员口令直接写 CSV。→ 已写入接入记录风险节，正式部署需加令牌/限本机"],
+   test:["MCP 全链路（initialize/tools/list/import/query/archive）JSON-RPC 管道实测 ✓","import_projects 导入 2 条：ID 自动生成 PRJ-20261206-004/005、环节映射正确 ✓","幂等重导入跳过 ✓；非法输入报错且数据未损坏 ✓","ZIP：Python zipfile 解压 + CRC 校验全部通过，MANIFEST 含逐表行数 ✓"],
+   checklist:["MCP 导入通路至少一条跑通 ✓","批量归档包可解压且命名可追溯 ✓","微信内(自有域名)打开待办页成功 —— 待张博士确认域名方案","MCP接入记录.md ✓ + 微信验证记录（待做）"]},
 
   {id:10, phase:"阶段三", name:"运营手册与最终验收", out:"完整应用 + 运营手册.md",
    status:"todo",
