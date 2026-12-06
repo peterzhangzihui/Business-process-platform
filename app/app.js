@@ -374,15 +374,17 @@ function renderUserTable() {
       '<td>' + esc(u.user_name) + '</td>' +
       '<td><select class="role-cell" data-id="' + esc(u.user_id) + '">' + roleOptions(u.role) + '</select></td>' +
       '<td class="muted">' + esc(u.created_at) + '</td>' +
-      '<td><button class="btn sm btn-del" data-id="' + esc(u.user_id) + '">删除</button></td>' +
+      '<td><button class="btn sm st-save-role" data-id="' + esc(u.user_id) + '">保存</button> <button class="btn sm btn-del" data-id="' + esc(u.user_id) + '">删除</button></td>' +
       '</tr>').join('') +
     '</tbody></table></div>';
 
-  el.querySelectorAll('.role-cell').forEach(sel => sel.addEventListener('change', async () => {
+  el.querySelectorAll('.st-save-role').forEach(b => b.addEventListener('click', async () => {
+    const tr = b.closest('tr');
+    const role = tr.querySelector('.role-cell').value;
     try {
       await api('/api/users/update', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: sel.dataset.id, role: sel.value })
+        body: JSON.stringify({ user_id: b.dataset.id, role })
       });
       await loadUsers();
       renderUserTable();
@@ -440,6 +442,22 @@ $('btnCreate').addEventListener('click', async () => {
 });
 
 $('roleSelect').addEventListener('change', syncRole);
+
+/* ---------- 手机预览（桌面端查看手机视口效果） ---------- */
+$('btnMobilePreview').addEventListener('click', () => {
+  $('mobileFrame').src = location.origin + location.pathname;
+  $('mobilePreview').style.display = 'flex';
+});
+$('btnCloseMobile').addEventListener('click', () => {
+  $('mobilePreview').style.display = 'none';
+  $('mobileFrame').src = 'about:blank';
+});
+$('mobilePreview').addEventListener('click', e => {
+  if (e.target === $('mobilePreview')) {
+    $('mobilePreview').style.display = 'none';
+    $('mobileFrame').src = 'about:blank';
+  }
+});
 
 /* ---------- 用户管理 ---------- */
 $('newUserRole').innerHTML = roleOptions('销售');

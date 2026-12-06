@@ -136,7 +136,7 @@
 
   <div class="progress-wrap">
     <div class="progress-head">
-      <div class="now">当前进度：<span style="color:var(--brand)">阶段一全部完成（步骤 0–4 已收尾）—— 下一步进入阶段二步骤 5（管理配置 + 升级/评审）</span></div>
+      <div class="now">当前进度：<span style="color:var(--brand)">阶段二步骤 5 已完成 —— 管理配置可编辑 + 升级/评审已跑通；下一步步骤 6（提醒告警 + 导出增强）</span></div>
       <div class="pct" id="pct">0%</div>
     </div>
     <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
@@ -304,13 +304,13 @@ const STEPS = [
    checklist:["CSV 导出可用且数据正确 ✓","阶段一验收记录.md 完成 ✓","部署方案已复核（仍成立，无需调整）✓"]},
 
   {id:5, phase:"阶段二", name:"管理配置 + 升级/评审", out:"管理页 + 升级动作可运行",
-   status:"todo",
+   status:"done",
    what:["管理员配置界面（流程/角色映射/可见字段/人员-角色）；升级/评审动作的日志追加与主表状态变化；退回计数。"],
-   done:[],
-   todo:["流程配置（环节顺序/名称/默认角色/expected_hours/升级目标角色）","角色-环节映射 + 可见字段 + 人员-角色分配","升级动作(escalate)+评审(approve/return)+退回计数(return_count)"],
-   risk:["配置全写配置型 CSV，配置与代码分离——别把配置硬编码进页面。","升级是「旁路状态」不是覆盖原流程，return 后要能回到原环节继续。","定时任务要检测 return_count≥2 或等待时长>expected_hours×2。"],
+   done:["流程环节配置可编辑（名称/角色/预期耗时/升级目标，保存即生效）","升级动作 escalate（status→escalated + escalated_to）","评审 approve（回原流程）/ return（退回，return_count+1）","日志 action_type 支持 complete/escalate/approve/return","待办支持升级项目（escalated_to 角色看到「待评审」）","手机端响应式全面优化（含表格横向滚动、流程图溢出修复）"],
+   todo:["可见字段按角色差异化（第一阶段通用字段，暂无差异，留待第三阶段）"],
+   risk:["配置全写配置型 CSV，配置与代码分离——别把配置硬编码进页面。","升级是「旁路状态」不是覆盖原流程，return 后要能回到原环节继续。","定时任务要检测 return_count≥2 或等待时长>expected_hours×2（属步骤6）。"],
    test:["管理员改某环节负责角色→刷新后立即生效。","当前角色提交升级→status=escalated、escalated_to=目标角色、追加 escalate 日志。","目标角色 approve→回到原流程；return→退回原角色且 return_count+1。"],
-   checklist:["管理员改配置后立即生效","升级产生正确日志+主表状态","评审 approve/return 正确且退回计数生效","配置与代码分离"]},
+   checklist:["管理员改配置后立即生效 ✓","升级产生正确日志+主表状态 ✓","评审 approve/return 正确且退回计数生效 ✓","配置与代码分离 ✓"]},
 
   {id:6, phase:"阶段二", name:"提醒告警 + 导出增强", out:"定时任务 + Excel/Word 导出",
    status:"todo",

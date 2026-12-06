@@ -38,6 +38,7 @@
     <header class="topbar">
       <div class="page-title" id="pageTitle">概览</div>
       <div class="tb-right">
+        <button class="btn sm" id="btnMobilePreview" title="在手机视口预览当前页面">手机预览</button>
         <div class="role-switch">
           <label>当前角色</label>
           <select id="roleSelect">
@@ -187,6 +188,17 @@
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- 手机预览弹层 -->
+<div class="mobile-mask" id="mobilePreview" style="display:none;">
+  <div class="mobile-frame">
+    <div class="mobile-frame-top">
+      <span>手机预览 · 视口 390px</span>
+      <button class="btn sm" id="btnCloseMobile">关闭</button>
+    </div>
+    <iframe id="mobileFrame" title="手机预览"></iframe>
   </div>
 </div>
 

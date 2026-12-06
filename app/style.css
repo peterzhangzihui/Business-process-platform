@@ -196,6 +196,12 @@ select.cell-input{cursor:pointer;}
 /* ================= 表格横向滚动容器 ================= */
 .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
 
+/* ================= 手机预览弹层 ================= */
+.mobile-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;}
+.mobile-frame{background:#15171c;border-radius:26px;padding:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;max-height:100%;}
+.mobile-frame-top{display:flex;align-items:center;justify-content:space-between;color:#e6ebf5;font-size:13px;padding:0 6px;gap:16px;}
+.mobile-frame iframe{width:390px;height:720px;max-height:calc(100vh - 120px);border:none;border-radius:18px;background:#fff;}
+
 /* ================= 响应式 ================= */
 /* 平板 */
 @media(max-width:860px){
