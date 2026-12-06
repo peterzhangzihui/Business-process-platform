@@ -22,6 +22,7 @@ function applyVersion(v) {
   currentVersion = v;
   localStorage.setItem('demoVersion', v);
   document.body.dataset.version = v;
+  renderExportSelect();
   // 低版本不含的视图，若正在看则退回概览
   if ((v === 'v1' && (currentView === 'admin' || currentView === 'analytics')) ||
       (v === 'v2' && currentView === 'analytics')) {
@@ -254,8 +255,7 @@ function renderDetail(project, logs) {
 
   let html = '<div class="panel"><div class="panel-head"><h2>' + esc(project.project_name) + '</h2>' +
     '<div style="display:flex;align-items:center;gap:8px;">' + badge +
-    '<button class="btn sm feat-v2" id="btnExportExcelLog">导出 Word</button>' +
-    '<button class="btn sm" id="btnExportLog">导出 CSV</button></div>' +
+    '<select class="export-select" id="exportDetailSelect"></select></div>' +
     '</div><div class="panel-body">' +
     '<div class="tl-meta" style="margin:0 0 12px;">' +
     '项目编号：<span style="font-family:Consolas,monospace;">' + esc(project.project_id) + '</span>' +
@@ -300,9 +300,18 @@ function renderDetail(project, logs) {
 
   $('wbRight').innerHTML = html;
 
-  $('btnExportLog').addEventListener('click', () => exportLogs(project, logs));
-  const btnWord = $('btnExportExcelLog');
-  if (btnWord) btnWord.addEventListener('click', () => exportWord(project, logs));
+  // 详情导出入口：默认 Word（阶段二起可用），低版本仅 CSV
+  const detailSel = $('exportDetailSelect');
+  const detailOpts = currentVersion === 'v1'
+    ? [['csv', '导出 CSV']]
+    : [['word', '导出 Word'], ['csv', '导出 CSV']];
+  detailSel.innerHTML = detailOpts.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
+  detailSel.addEventListener('change', () => {
+    const v = detailSel.value;
+    detailSel.selectedIndex = 0;
+    if (v === 'word') exportWord(project, logs);
+    if (v === 'csv') exportLogs(project, logs);
+  });
 
   if (isEscalated) {
     if (currentVersion !== 'v1') {
@@ -516,13 +525,20 @@ function syncRole() {
 
 /* ================= 交互 ================= */
 $('btnNew').addEventListener('click', () => { $('newForm').style.display = $('newForm').style.display === 'none' ? '' : 'none'; });
-$('btnExport').addEventListener('click', () => {
+/* 列表导出入口：默认 Excel（阶段二起可用），低版本仅 CSV */
+function renderExportSelect() {
+  const sel = $('exportSelect');
+  const opts = currentVersion === 'v1'
+    ? [['csv', '导出 CSV']]
+    : [['excel', '导出 Excel'], ['csv', '导出 CSV']];
+  sel.innerHTML = opts.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
+}
+$('exportSelect').addEventListener('change', () => {
+  const v = $('exportSelect').value;
+  $('exportSelect').selectedIndex = 0;
   if (!projects.length) { showError('暂无项目可导出'); return; }
-  exportProjects();
-});
-$('btnExportExcel').addEventListener('click', () => {
-  if (!projects.length) { showError('暂无项目可导出'); return; }
-  exportExcel();
+  if (v === 'excel') exportExcel();
+  if (v === 'csv') exportProjects();
 });
 $('btnCancel').addEventListener('click', () => { $('newForm').style.display = 'none'; });
 

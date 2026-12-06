@@ -121,7 +121,7 @@
         <div class="workbench">
           <div class="wb-left">
             <div class="panel">
-              <div class="panel-head"><h2>项目列表</h2><div style="display:flex;gap:8px;"><button class="btn sm" id="btnExport" title="导出全部项目为 CSV">导出 CSV</button><button class="btn sm feat-v2" id="btnExportExcel" title="导出全部项目为 Excel">导出 Excel</button><button class="btn primary sm" id="btnNew">+ 新建</button></div></div>
+              <div class="panel-head"><h2>项目列表</h2><div style="display:flex;gap:8px;"><select class="export-select" id="exportSelect" title="选择导出格式"></select><button class="btn primary sm" id="btnNew">+ 新建</button></div></div>
               <div class="panel-body" style="display:none;" id="newForm">
                 <div class="field"><label>项目名称<span class="req">*</span><i class="tip" data-tip="项目的名称，如「XX 大厦 LED 屏工程」">!</i></label><input type="text" id="newName" placeholder="如：XX 大厦 LED 屏"></div>
                 <div class="field"><label>甲方（客户）名称<i class="tip" data-tip="合作方（甲方）名称，选填">!</i></label><input type="text" id="newCustomer" placeholder="选填"></div>
