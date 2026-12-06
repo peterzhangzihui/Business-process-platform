@@ -55,6 +55,20 @@ body{
 .topbar .page-title{font-size:20px;line-height:28px;font-weight:600;}
 .topbar .tb-right{display:flex;align-items:center;gap:16px;}
 .role-switch{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);}
+.version-switch{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);}
+.version-switch select{height:34px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius);font-size:14px;color:var(--text);background:var(--card);cursor:pointer;}
+.version-switch select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-light);}
+
+/* ================= 版本演示门控 ================= */
+body[data-version="v1"] .feat-v2{display:none !important;}
+body[data-version="v1"] .feat-v3{display:none !important;}
+body[data-version="v2"] .feat-v3{display:none !important;}
+
+/* 超时语义标签（橙=超预期，红=超2倍） */
+.wait-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:999px;font-size:12px;line-height:20px;}
+.wait-tag.ok{background:var(--bg,#F0F3F8);color:var(--text-2,#5A6B8C);}
+.wait-tag.warn{background:var(--warning-light,#FFF3E0);color:var(--warning,#E37318);}
+.wait-tag.danger{background:var(--danger-light,#FDECF0);color:var(--danger,#D54941);}
 .role-switch select{height:34px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius);font-size:14px;color:var(--text);background:var(--card);cursor:pointer;}
 .role-switch select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-light);}
 .tb-avatar{width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;}

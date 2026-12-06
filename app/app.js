@@ -8,7 +8,28 @@ let currentView = 'overview';
 const ROLE_LIST = ['销售', '设计', '采购', '生产', '配送', '安装', '财务'];
 const ROLE_LIST_ADMIN = ROLE_LIST.concat(['管理员']);
 
-const VIEW_TITLES = { overview: '概览', workbench: '项目工作台', todo: '我的待办', admin: '管理设置', account: '账号信息' };
+const VIEW_TITLES = { overview: '概览', workbench: '项目工作台', todo: '我的待办', admin: '管理设置', analytics: '分析看板', account: '账号信息' };
+
+/* ---------- 版本演示切换 ---------- */
+const VERSIONS = {
+  v1: { label: '阶段一 v1.0', badge: '基础版' },
+  v2: { label: '阶段二 v2.0', badge: '专业版' },
+  v3: { label: '阶段三 v3.0 预览', badge: '旗舰版' },
+};
+let currentVersion = localStorage.getItem('demoVersion') || 'v2';
+
+function applyVersion(v) {
+  currentVersion = v;
+  localStorage.setItem('demoVersion', v);
+  document.body.dataset.version = v;
+  // 低版本不含的视图，若正在看则退回概览
+  if ((v === 'v1' && (currentView === 'admin' || currentView === 'analytics')) ||
+      (v === 'v2' && currentView === 'analytics')) {
+    switchView('overview');
+  }
+  // 顶栏版本徽标
+  $('versionBadge').textContent = VERSIONS[v].badge;
+}
 
 function $(id) { return document.getElementById(id); }
 function currentRole() { return $('roleSelect').value; }
@@ -53,6 +74,71 @@ function exportLogs(project, logs) {
   downloadCSV(project.project_id + '_流转记录_' + stamp() + '.csv', header, logs);
 }
 
+/* ---------- Excel / Word 导出（浏览器端生成，零依赖） ---------- */
+function downloadFile(filename, content, mime) {
+  const blob = new Blob(['\ufeff' + content], { type: mime + ';charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+function exportExcel() {
+  // HTML table 包装为 .xls，Excel/WPS 可直接打开
+  const th = ['项目编号', '项目名称', '甲方', '当前环节', '环节名称', '状态', '升级目标', '退回次数', '环节开始时间', '创建时间', '最近更新', '完成时间'];
+  const keys = ['project_id', 'project_name', 'customer_name', 'current_stage', 'current_stage_name', 'status', 'escalated_to', 'return_count', 'stage_started_at', 'created_at', 'updated_at', 'completed_at'];
+  const statusTxt = { active: '进行中', completed: '已完成', escalated: '已升级' };
+  const rows = projects.map(p => '<tr>' + keys.map(k => '<td style="vnd.ms-excel.numberformat:@">' + esc(p[k] == null ? '' : (k === 'status' ? (statusTxt[p.status] || p.status) : p[k])) + '</td>').join('') + '</tr>').join('');
+  const html = '<html><head><meta charset="UTF-8"></head><body><table border="1"><tr>' +
+    th.map(h => '<th style="background:#0052D9;color:#fff;">' + h + '</th>').join('') + '</tr>' + rows + '</table></body></html>';
+  downloadFile('项目列表_' + stamp() + '.xls', html, 'application/vnd.ms-excel');
+}
+function exportWord(project, logs) {
+  // HTML 包装为 .doc，Word/WPS 可直接打开；按时间线导出单个项目完整流转记录
+  const ACT = { complete: '已完成', escalate: '提交升级', approve: '评审通过', return: '退回' };
+  const items = logs.map(l =>
+    '<div style="margin:0 0 16px;border-left:3px solid #0052D9;padding-left:12px;">' +
+    '<div style="font-size:15px;font-weight:bold;">环节 ' + esc(l.stage_no) + ' · ' + esc(l.stage_name) + '（' + (ACT[l.action_type] || l.action_type) + '）</div>' +
+    '<div style="color:#666;font-size:12px;margin:4px 0;">操作人：' + esc(l.operator || '—') + '　时间：' + esc(l.acted_at) + '</div>' +
+    (l.output ? '<div>完成内容：' + esc(l.output) + '</div>' : '') +
+    (l.document ? '<div>文字文档：' + esc(l.document) + '</div>' : '') +
+    (l.deliverable ? '<div>核心产物：' + esc(l.deliverable) + '</div>' : '') +
+    (l.conclusion ? '<div>核心结论：' + esc(l.conclusion) + '</div>' : '') +
+    (l.remark ? '<div>备注：' + esc(l.remark) + '</div>' : '') +
+    (l.attachment ? '<div>附件：' + esc(l.attachment) + '</div>' : '') +
+    '</div>').join('');
+  const html = '<html><head><meta charset="UTF-8"></head><body>' +
+    '<h1 style="font-size:22px;">' + esc(project.project_name) + ' · 流转记录</h1>' +
+    '<p style="color:#666;">项目编号：' + esc(project.project_id) +
+    (project.customer_name ? '　甲方：' + esc(project.customer_name) : '') +
+    '　状态：' + (project.status === 'completed' ? '已完成' : project.status === 'escalated' ? '已升级' : '进行中') +
+    '　导出时间：' + new Date().toLocaleString('zh-CN') + '</p><hr>' + items + '</body></html>';
+  downloadFile(project.project_id + '_流转记录_' + stamp() + '.doc', html, 'application/msword');
+}
+
+/* ---------- 超时计算（页面内语义标签） ---------- */
+function waitInfo(project) {
+  if (!project.stage_started_at || project.status === 'completed') return null;
+  const start = new Date(String(project.stage_started_at).replace('-', '/'));
+  if (isNaN(start.getTime())) return null;
+  const waitedH = (Date.now() - start.getTime()) / 3600000;
+  const s = stages.find(x => Number(x.stage_no) === Number(project.current_stage));
+  const expectH = Number(s && s.expected_hours) > 0 ? Number(s.expected_hours) : 48; // 未配置默认 48h
+  if (waitedH < expectH) return { hours: waitedH, level: 'ok', expectH };
+  if (waitedH < expectH * 2) return { hours: waitedH, level: 'warn', expectH };
+  return { hours: waitedH, level: 'danger', expectH };
+}
+function waitTag(project) {
+  const w = waitInfo(project);
+  if (!w) return '';
+  const h = w.hours >= 1 ? w.hours.toFixed(1) + ' 小时' : Math.max(1, Math.round(w.hours * 60)) + ' 分钟';
+  if (w.level === 'ok') return '<span class="wait-tag ok">已等待 ' + h + '</span>';
+  const cls = w.level === 'warn' ? 'warn' : 'danger';
+  return '<span class="wait-tag ' + cls + '">已等待 ' + h + ' · 超时（预期 ' + w.expectH + 'h）</span>';
+}
+
 function showError(msg) {
   const bar = $('errorBar');
   bar.innerHTML = msg ? '<div class="error">' + esc(msg) + '</div>' : '';
@@ -67,7 +153,7 @@ async function loadUsers() { users = await api('/api/users'); }
 function switchView(view) {
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === view));
-  ['overview', 'workbench', 'todo', 'admin', 'account'].forEach(v => {
+  ['overview', 'workbench', 'todo', 'admin', 'analytics', 'account'].forEach(v => {
     $('view-' + v).style.display = v === view ? '' : 'none';
   });
   $('pageTitle').textContent = VIEW_TITLES[view];
@@ -168,7 +254,8 @@ function renderDetail(project, logs) {
 
   let html = '<div class="panel"><div class="panel-head"><h2>' + esc(project.project_name) + '</h2>' +
     '<div style="display:flex;align-items:center;gap:8px;">' + badge +
-    '<button class="btn sm" id="btnExportLog">导出流转记录</button></div>' +
+    '<button class="btn sm feat-v2" id="btnExportExcelLog">导出 Word</button>' +
+    '<button class="btn sm" id="btnExportLog">导出 CSV</button></div>' +
     '</div><div class="panel-body">' +
     '<div class="tl-meta" style="margin:0 0 12px;">' +
     '项目编号：<span style="font-family:Consolas,monospace;">' + esc(project.project_id) + '</span>' +
@@ -176,16 +263,23 @@ function renderDetail(project, logs) {
     '<span class="sep">·</span>创建时间：' + esc(project.created_at) +
     (Number(project.return_count) > 0 ? '<span class="sep">·</span>退回次数：' + esc(project.return_count) : '') +
     '</div>' +
+    '<div style="margin:0 0 12px;">' + waitTag(project) + '</div>' +
     '<div class="section-title">流程进度</div>' +
     '<div class="stage-bar">' + renderStageBar(project) + '</div>' +
     '</div></div>';
 
   if (isEscalated) {
-    html += '<div class="panel"><div class="panel-head"><h2>升级评审</h2><span class="sub">已升级至：' + esc(project.escalated_to) + ' · 当前环节：' + esc(curStage ? curStage.stage_name : '') + '</span></div>' +
-      '<div class="panel-body">' +
-      '<div class="field"><label>评审意见<i class="tip" data-tip="对被升级事项的处理意见">!</i></label><textarea id="fReview" placeholder="选填"></textarea></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn primary" id="btnApprove">评审通过（继续流程）</button><button class="btn" id="btnReturn">退回原角色</button></div>' +
-      '</div></div>';
+    if (currentVersion === 'v1') {
+      html += '<div class="panel"><div class="panel-head"><h2>升级评审</h2></div><div class="panel-body">' +
+        '<div class="hint">该项目已升级至「' + esc(project.escalated_to) + '」。<b>升级评审为阶段二（专业版）功能</b>，当前演示版本不可操作——切换到阶段二及以上版本后，可在此执行评审通过 / 退回。</div>' +
+        '</div></div>';
+    } else {
+      html += '<div class="panel"><div class="panel-head"><h2>升级评审</h2><span class="sub">已升级至：' + esc(project.escalated_to) + ' · 当前环节：' + esc(curStage ? curStage.stage_name : '') + '</span></div>' +
+        '<div class="panel-body">' +
+        '<div class="field"><label>评审意见<i class="tip" data-tip="对被升级事项的处理意见">!</i></label><textarea id="fReview" placeholder="选填"></textarea></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn primary" id="btnApprove">评审通过（继续流程）</button><button class="btn" id="btnReturn">退回原角色</button></div>' +
+        '</div></div>';
+    }
   } else if (!isCompleted) {
     html += '<div class="panel"><div class="panel-head"><h2>当前环节 · ' + esc(curStage ? curStage.stage_name : '') + '</h2><span class="sub">完成人：' + esc(currentRole()) + '</span></div>' +
       '<div class="panel-body">' +
@@ -195,7 +289,9 @@ function renderDetail(project, logs) {
       '<div class="field"><label>核心结论<i class="tip" data-tip="本环节得出的关键判断或结论">!</i></label><textarea id="fConclusion" placeholder="选填" style="min-height:56px;"></textarea></div>' +
       '<div class="field"><label>备注<i class="tip" data-tip="其他补充信息">!</i></label><input type="text" id="fRemark" placeholder="选填"></div>' +
       '<div class="field"><label>附件<i class="tip" data-tip="附件文件名，多个用分号分隔；正式文件上传后续支持">!</i></label><input type="text" id="fAttachment" placeholder="选填"></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn primary" id="btnAdvance">完成并推进到下一环节</button><button class="btn" id="btnEscalate">提交升级</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+      '<button class="btn primary" id="btnAdvance">完成并推进到下一环节</button>' +
+      '<button class="btn feat-v2" id="btnEscalate">提交升级</button>' + waitTag(project) + '</div>' +
       '</div></div>';
   }
 
@@ -205,13 +301,17 @@ function renderDetail(project, logs) {
   $('wbRight').innerHTML = html;
 
   $('btnExportLog').addEventListener('click', () => exportLogs(project, logs));
+  const btnWord = $('btnExportExcelLog');
+  if (btnWord) btnWord.addEventListener('click', () => exportWord(project, logs));
 
   if (isEscalated) {
-    $('btnApprove').addEventListener('click', () => doReview('approve'));
-    $('btnReturn').addEventListener('click', () => doReview('return'));
+    if (currentVersion !== 'v1') {
+      $('btnApprove').addEventListener('click', () => doReview('approve'));
+      $('btnReturn').addEventListener('click', () => doReview('return'));
+    }
   } else if (!isCompleted) {
     $('btnAdvance').addEventListener('click', doAdvance);
-    $('btnEscalate').addEventListener('click', doEscalate);
+    if (currentVersion !== 'v1') $('btnEscalate').addEventListener('click', doEscalate);
   }
 }
 
@@ -300,7 +400,7 @@ function renderTodo() {
       : (isMine ? '<span class="badge active">待我处理</span>' : '<span class="badge gray">' + esc(owner) + ' 处理中</span>');
     const meta = isEscalated ? '升级至：' + esc(p.escalated_to) + ' · 环节：' + esc(p.current_stage_name || '—') : '当前环节：' + esc(p.current_stage_name || '—');
     return '<div class="list-item" style="padding:14px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
-      '<div><div style="font-weight:600;">' + esc(p.project_name) + '</div><div class="tl-meta" style="margin:0;">' + meta + '</div></div>' +
+      '<div><div style="font-weight:600;">' + esc(p.project_name) + '</div><div class="tl-meta" style="margin:4px 0 0;">' + meta + '</div><div style="margin-top:6px;">' + waitTag(p) + '</div></div>' +
       '<div style="display:flex;align-items:center;gap:8px;">' + tag + '<button class="btn sm" data-goto="' + p.project_id + '">查看</button></div>' +
       '</div>';
   }).join('');
@@ -420,6 +520,10 @@ $('btnExport').addEventListener('click', () => {
   if (!projects.length) { showError('暂无项目可导出'); return; }
   exportProjects();
 });
+$('btnExportExcel').addEventListener('click', () => {
+  if (!projects.length) { showError('暂无项目可导出'); return; }
+  exportExcel();
+});
 $('btnCancel').addEventListener('click', () => { $('newForm').style.display = 'none'; });
 
 $('btnCreate').addEventListener('click', async () => {
@@ -442,6 +546,15 @@ $('btnCreate').addEventListener('click', async () => {
 });
 
 $('roleSelect').addEventListener('change', syncRole);
+
+/* ---------- 版本切换 ---------- */
+$('versionSelect').value = currentVersion;
+$('versionSelect').addEventListener('change', () => {
+  applyVersion($('versionSelect').value);
+  // 视图内动态内容按版本重渲染
+  if (currentView === 'workbench') { renderWorkbench(); if (currentProjectId) openProject(currentProjectId); }
+  if (currentView === 'todo') renderTodo();
+});
 
 /* ---------- 手机预览（桌面端查看手机视口效果） ---------- */
 $('btnMobilePreview').addEventListener('click', () => {
@@ -511,6 +624,8 @@ initResizer('resizerWb', '.wb-left', 240, 640);
 /* ================= 启动 ================= */
 (async function init() {
   try {
+    applyVersion(currentVersion);
+    $('versionSelect').value = currentVersion;
     showError('');
     await loadStages();
     await loadProjects();

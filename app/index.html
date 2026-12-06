@@ -20,7 +20,8 @@
       <a class="nav-item active" data-view="overview"><span class="nav-icon">总</span><span class="nav-text">概览</span></a>
       <a class="nav-item" data-view="workbench"><span class="nav-icon">项</span><span class="nav-text">项目工作台</span></a>
       <a class="nav-item" data-view="todo"><span class="nav-icon">待</span><span class="nav-text">我的待办</span><span class="nav-badge" id="todoBadge" style="display:none;">0</span></a>
-      <a class="nav-item" data-view="admin"><span class="nav-icon">设</span><span class="nav-text">管理设置</span></a>
+      <a class="nav-item feat-v2" data-view="admin"><span class="nav-icon">设</span><span class="nav-text">管理设置</span></a>
+      <a class="nav-item feat-v3" data-view="analytics"><span class="nav-icon">析</span><span class="nav-text">分析看板</span></a>
       <a class="nav-item" data-view="account"><span class="nav-icon">账</span><span class="nav-text">账号信息</span></a>
     </nav>
     <div class="sidebar-user">
@@ -37,7 +38,17 @@
   <div class="main">
     <header class="topbar">
       <div class="page-title" id="pageTitle">概览</div>
+      <span class="badge active" id="versionBadge" style="margin-left:8px;">专业版</span>
       <div class="tb-right">
+        <div class="version-switch">
+          <label>演示版本</label>
+          <select id="versionSelect">
+            <option value="v1">阶段一 v1.0</option>
+            <option value="v2">阶段二 v2.0</option>
+            <option value="v3">阶段三 v3.0 预览</option>
+          </select>
+          <i class="tip" data-tip="演示用版本切换：按客户购买的版本展示对应功能成熟度（低版本隐藏高级功能）。切换只影响界面功能展示，不影响任何数据，可放心演示。">!</i>
+        </div>
         <button class="btn sm" id="btnMobilePreview" title="在手机视口预览当前页面">手机预览</button>
         <div class="role-switch">
           <label>当前角色</label>
@@ -110,7 +121,7 @@
         <div class="workbench">
           <div class="wb-left">
             <div class="panel">
-              <div class="panel-head"><h2>项目列表</h2><div style="display:flex;gap:8px;"><button class="btn sm" id="btnExport" title="导出全部项目为 CSV">导出 CSV</button><button class="btn primary sm" id="btnNew">+ 新建</button></div></div>
+              <div class="panel-head"><h2>项目列表</h2><div style="display:flex;gap:8px;"><button class="btn sm" id="btnExport" title="导出全部项目为 CSV">导出 CSV</button><button class="btn sm feat-v2" id="btnExportExcel" title="导出全部项目为 Excel">导出 Excel</button><button class="btn primary sm" id="btnNew">+ 新建</button></div></div>
               <div class="panel-body" style="display:none;" id="newForm">
                 <div class="field"><label>项目名称<span class="req">*</span><i class="tip" data-tip="项目的名称，如「XX 大厦 LED 屏工程」">!</i></label><input type="text" id="newName" placeholder="如：XX 大厦 LED 屏"></div>
                 <div class="field"><label>甲方（客户）名称<i class="tip" data-tip="合作方（甲方）名称，选填">!</i></label><input type="text" id="newCustomer" placeholder="选填"></div>
@@ -154,6 +165,21 @@
           <div class="panel-head"><h2>关于管理设置</h2></div>
           <div class="panel-body">
             <div class="hint">管理设置用于：流程环节顺序/名称、各环节负责角色、可见字段、人员-角色分配、超时与升级规则。<br>当前为第一阶段（最小雏形），以上配置以只读方式展示；<b>第二阶段</b>将支持管理员在线编辑并即时生效。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== 视图：分析看板（阶段三） ========== -->
+      <div id="view-analytics" style="display:none;">
+        <div class="panel">
+          <div class="panel-head"><h2>分析看板</h2><span class="sub">阶段三功能 · 基于流转日志自动统计</span></div>
+          <div class="panel-body">
+            <div class="cap-grid">
+              <div class="cap"><div class="c-icon">效</div><div class="c-t">环节效率</div><div class="c-d">平均耗时、P90 耗时、超时率、退回率、升级率——按环节逐一统计。</div></div>
+              <div class="cap"><div class="c-icon">客</div><div class="c-t">项目维度</div><div class="c-d">项目数、平均流转周期、异常次数，识别交付慢的项目。</div></div>
+              <div class="cap"><div class="c-icon">岗</div><div class="c-t">角色负载</div><div class="c-d">平均响应时长、超时次数，用于负载观察（不用于个人绩效排名）。</div></div>
+            </div>
+            <div class="hint" style="margin-top:16px;">该模块随阶段三交付开放：将从 stage_logs.csv 派生统计（不另立事实源），支持时间范围筛选，数据来自独立部署环境的自有存储。</div>
           </div>
         </div>
       </div>
