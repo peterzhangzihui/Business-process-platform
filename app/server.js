@@ -355,16 +355,32 @@ function review(body) {
 }
 
 /* ---------- 全局配置（管理设置，键值对落盘） ---------- */
-const CONFIG_KEYS = { alert_enabled: ['on', 'off'] }; // 允许管理员改的配置键及合法值
+// 值为 ['a','b'] 表示枚举白名单；值为 'number' 表示正数校验
+const CONFIG_KEYS = {
+  alert_enabled: ['on', 'off'],   // 告警总开关
+  alert_danger_ratio: 'number',   // 危险级：等待超过预期时长的 N 倍
+  alert_return_count: 'number',   // 危险级：退回次数达到 N 次
+  alert_default_hours: 'number',  // 环节未配置预期时长时的默认预期（小时）
+};
 function getConfig(key, def) {
   try {
     const row = readTable(T_CONFIG).rows.find(r => r.key === key);
     return row && row.value !== '' ? row.value : def;
   } catch (e) { return def; }
 }
+function getNumConfig(key, def) {
+  const n = Number(getConfig(key, ''));
+  return isFinite(n) && n > 0 ? n : def;
+}
 function setConfig(key, value) {
   if (!CONFIG_KEYS[key]) throw new Error('不支持的配置键：' + key);
-  if (!CONFIG_KEYS[key].includes(value)) throw new Error('非法配置值：' + value + '（可选：' + CONFIG_KEYS[key].join('/') + '）');
+  if (CONFIG_KEYS[key] === 'number') {
+    const n = Number(value);
+    if (!isFinite(n) || n <= 0) throw new Error('非法配置值：' + value + '（须为正数）');
+    value = String(n);
+  } else if (!CONFIG_KEYS[key].includes(value)) {
+    throw new Error('非法配置值：' + value + '（可选：' + CONFIG_KEYS[key].join('/') + '）');
+  }
   const t = readTable(T_CONFIG);
   const row = t.rows.find(r => r.key === key);
   if (row) { row.value = value; row.updated_at = nowStr(); }
@@ -373,9 +389,11 @@ function setConfig(key, value) {
   return { key, value };
 }
 
-/* ---------- 超时告警（只读计算，不写 CSV） ---------- */
-// 规则（对应总纲步骤 6）：active 项目当前环节等待 > expected_hours（未配置默认 48h）为超时，
-// 超 2 倍为严重；escalated 项目与 return_count>=2 列为待关注项。
+/* ---------- 超时告警（只读计算，不写 CSV；阈值由管理员在告警设置中配置） ---------- */
+// 规则：active 项目当前环节等待 > expected_hours（未配置用 alert_default_hours，默认 48h）为超时（橙），
+// 超预期 alert_danger_ratio 倍（默认 2）或退回次数达 alert_return_count（默认 2）为危险（红）；
+// escalated 项目列为待关注（蓝）。
+const ALERT_DEFAULTS = { danger_ratio: 2, return_count: 2, default_hours: 48 };
 function hoursSince(t) {
   const d = new Date(String(t).replace(/-/g, '/'));
   if (isNaN(d.getTime())) return null;
@@ -386,12 +404,15 @@ function computeAlerts() {
   const now = nowStr();
   const enabled = getConfig('alert_enabled', 'on') === 'on';
   if (!enabled) return { enabled: false, scanned_at: now, count: 0, alerts: [] };
+  const dangerRatio = getNumConfig('alert_danger_ratio', ALERT_DEFAULTS.danger_ratio);
+  const returnTh = getNumConfig('alert_return_count', ALERT_DEFAULTS.return_count);
+  const defHours = getNumConfig('alert_default_hours', ALERT_DEFAULTS.default_hours);
   const stages = getStages();
   const alerts = [];
   for (const p of listProjects()) {
     if (p.status === 'completed') continue;
     const stage = stages.find(s => Number(s.stage_no) === Number(p.current_stage));
-    const expectH = Number(stage && stage.expected_hours) > 0 ? Number(stage.expected_hours) : 48;
+    const expectH = Number(stage && stage.expected_hours) > 0 ? Number(stage.expected_hours) : defHours;
     const waited = hoursSince(p.stage_started_at);
     const base = {
       project_id: p.project_id,
@@ -404,18 +425,18 @@ function computeAlerts() {
     if (p.status === 'escalated') {
       alerts.push({ ...base, level: 'info', type: 'escalated', message: '已升级待评审（升级至 ' + (p.escalated_to || '—') + '）' });
     }
-    if (Number(p.return_count || 0) >= 2) {
-      alerts.push({ ...base, level: 'danger', type: 'repeat_return', message: '退回次数已达 ' + p.return_count + ' 次，建议人工介入' });
+    if (Number(p.return_count || 0) >= returnTh) {
+      alerts.push({ ...base, level: 'danger', type: 'repeat_return', message: '退回次数已达 ' + p.return_count + ' 次（阈值 ' + returnTh + '），建议人工介入' });
     }
     if (p.status === 'active' && waited != null && waited > expectH) {
-      const severe = waited > expectH * 2;
+      const severe = waited > expectH * dangerRatio;
       alerts.push({
         ...base, level: severe ? 'danger' : 'warn', type: 'timeout',
-        message: '当前环节已等待 ' + Number(waited.toFixed(1)) + ' 小时，超过预期 ' + expectH + ' 小时' + (severe ? '的 2 倍' : ''),
+        message: '当前环节已等待 ' + Number(waited.toFixed(1)) + ' 小时，超过预期 ' + expectH + ' 小时' + (severe ? '的 ' + dangerRatio + ' 倍' : ''),
       });
     }
   }
-  return { enabled: true, scanned_at: now, count: alerts.length, alerts };
+  return { enabled: true, scanned_at: now, count: alerts.length, alerts, rules: { danger_ratio: dangerRatio, return_count: returnTh, default_hours: defHours } };
 }
 
 // 进程内定时检测（每 10 分钟）：结果写服务日志作留痕；企微外推暂缓后，此日志即告警留痕

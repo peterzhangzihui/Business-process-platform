@@ -218,18 +218,62 @@ function exportAlerts() {
 }
 $('btnExportAlerts').addEventListener('click', exportAlerts);
 
-/* ---------- 管理设置：告警全局开关 ---------- */
-function renderAlertConfig() {
-  api('/api/config').then(rows => {
-    const enabled = (rows.find(r => r.key === 'alert_enabled') || {}).value !== 'off';
+/* ---------- 管理设置：告警开关 + 级别图例 + 规则配置 ---------- */
+const ALERT_RULE_DEFS = [
+  { key: 'alert_default_hours', label: '默认预期时长（小时）', def: 48, min: 1, desc: '环节未单独配置预期时长时，按此值判断是否超时' },
+  { key: 'alert_danger_ratio', label: '危险倍数', def: 2, min: 1, desc: '等待时间超过预期时长的 N 倍，告警升为危险级' },
+  { key: 'alert_return_count', label: '退回次数阈值', def: 2, min: 1, desc: '项目退回次数达到 N 次，直接列为危险级' },
+];
+const ALERT_LEGEND = [
+  { cls: 'danger', name: '危险', color: '#D54941', cond: '超时且超过「默认预期时长 × 危险倍数」，或退回次数达到阈值' },
+  { cls: 'warn', name: '超时', color: '#E37318', cond: '当前环节等待时间超过该环节预期时长（未达危险倍数）' },
+  { cls: 'info', name: '待关注', color: '#2875FF', cond: '项目已升级、等待评审中' },
+];
+async function renderAlertConfig() {
+  try {
+    const [rows, alertData] = await Promise.all([api('/api/config'), api('/api/alerts')]);
+    const cfg = k => (rows.find(r => r.key === k) || {}).value || '';
+    const enabled = cfg('alert_enabled') !== 'off';
     const updated = (rows.find(r => r.key === 'alert_enabled') || {}).updated_at || '';
-    $('alertConfigBody').innerHTML =
+    const ruleOf = d => ({ val: cfg(d.key) || String(d.def), isDefault: !cfg(d.key) });
+
+    // 1) 开关行
+    let html =
       '<div class="alert-config-row">' +
       '<div class="alert-config-info"><b>超时告警检测</b><span class="alert-config-state ' + (enabled ? 'on' : 'off') + '">' + (enabled ? '已开启' : '已关闭') + '</span>' +
       (updated ? '<span class="muted">　最近变更 ' + esc(updated) + '</span>' : '') + '</div>' +
       '<button class="btn sm ' + (enabled ? 'btn-del' : 'primary') + '" id="btnAlertToggle">' + (enabled ? '关闭告警' : '开启告警') + '</button>' +
       '</div>' +
-      '<div class="hint" style="margin-top:10px;">开启后：服务端每 10 分钟检测一次超时（环节等待超预期 / 多次退回 / 已升级待评审），概览页对所有角色展示告警卡片，可导出告警清单；关闭后：所有角色不再看到告警，后台检测静默跳过。</div>';
+      '<div class="hint" style="margin-top:10px;">开启后：服务端每 10 分钟检测一次，概览页对所有角色展示告警卡片，可导出告警清单；关闭后：所有角色不再看到告警，后台检测静默跳过。</div>';
+
+    // 2) 级别图例：颜色 + 触发条件（条件文字随规则值实时变化）
+    if (alertData.enabled !== false && alertData.rules) {
+      const r = alertData.rules;
+      html += '<div class="alert-legend">' +
+        '<div class="legend-title">告警级别说明</div>' +
+        ALERT_LEGEND.map(l =>
+          '<div class="legend-row"><span class="lg-dot" style="background:' + l.color + ';"></span>' +
+          '<div class="legend-text"><b style="color:' + l.color + ';">' + l.name + '</b>' +
+          '<span>' + esc(l.cond
+            .replace('「默认预期时长 × 危险倍数」', r.default_hours + ' 小时 × ' + r.danger_ratio + ' 倍')
+            .replace('预期时长', '预期时长（环节未配置时 ' + r.default_hours + ' 小时）')
+            .replace('达到阈值', '达到 ' + r.return_count + ' 次')) + '</span></div></div>'
+        ).join('') + '</div>';
+    }
+
+    // 3) 规则设置表单
+    html += '<div class="legend-title" style="margin-top:16px;">告警规则设置</div><div class="alert-rule-form">' +
+      ALERT_RULE_DEFS.map(d => {
+        const rv = ruleOf(d);
+        return '<div class="rule-field"><label>' + esc(d.label) + (rv.isDefault ? '<span class="muted">（默认）</span>' : '') + '</label>' +
+          '<input type="number" min="' + d.min + '" step="any" id="rule_' + d.key + '" value="' + esc(rv.val) + '">' +
+          '<span class="rule-desc">' + esc(d.desc) + '</span></div>';
+      }).join('') +
+      '<div class="rule-actions"><button class="btn primary sm" id="btnSaveRules">保存规则</button>' +
+      '<button class="btn sm" id="btnResetRules">恢复默认</button><span class="rule-tip" id="ruleTip"></span></div></div>';
+
+    $('alertConfigBody').innerHTML = html;
+
     $('btnAlertToggle').addEventListener('click', async () => {
       try {
         await api('/api/config/update', {
@@ -239,7 +283,30 @@ function renderAlertConfig() {
         renderAlertConfig();
       } catch (e) { showError(e.message); }
     });
-  }).catch(e => { $('alertConfigBody').innerHTML = '<div class="alert-empty">配置加载失败：' + esc(e.message) + '</div>'; });
+
+    const saveRules = async (useDefault) => {
+      const tip = $('ruleTip');
+      try {
+        for (const d of ALERT_RULE_DEFS) {
+          const v = useDefault ? String(d.def) : $('rule_' + d.key).value.trim();
+          await api('/api/config/update', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key: d.key, value: v })
+          });
+        }
+        tip.textContent = '已保存，对新检测即时生效';
+        tip.style.color = '#1B8A3F';
+        renderAlertConfig();
+      } catch (e) {
+        tip.textContent = e.message;
+        tip.style.color = '#D54941';
+      }
+    };
+    $('btnSaveRules').addEventListener('click', () => saveRules(false));
+    $('btnResetRules').addEventListener('click', () => saveRules(true));
+  } catch (e) {
+    $('alertConfigBody').innerHTML = '<div class="alert-empty">配置加载失败：' + esc(e.message) + '</div>';
+  }
 }
 
 /* ================= 工作台 ================= */
